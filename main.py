@@ -582,6 +582,8 @@ class Mascota(QWidget):
     # ---------------------------------------------------------- animacion
     def _tick(self):
         self.t += 1
+        if self.t % 10 == 0 and me_avisaron():   # alguien abrio otra copia: "aqui estoy"
+            self.hacer_accion()
         if self.accion_t:
             self.accion_t -= 1
             momento = 4 * (len(self.cuadros[self._pose()]) - 1)   # cuando la mano ya esta arriba
@@ -776,7 +778,46 @@ class Mascota(QWidget):
             self.modo = "caminar"
 
 
+# ---------------------------------------------------------------- una sola instancia
+_candado = None      # se guarda para que el candado dure mientras corre el programa
+_aviso = None        # (Windows) evento para que otra copia le avise al mono que ya corre
+
+
+def ya_esta_corriendo():
+    """True si ya hay un mono abierto. Si hay, en Windows le avisa para que haga su chispita."""
+    global _candado, _aviso
+    if sys.platform.startswith("win"):
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        k32.CreateEventW.restype = ctypes.c_void_p
+        _candado = k32.CreateMutexW(None, False, "Local\\DJMonkeyMascota")
+        otro = ctypes.get_last_error() == 183          # ERROR_ALREADY_EXISTS
+        _aviso = k32.CreateEventW(None, False, False, "Local\\DJMonkeyAviso")
+        if otro and _aviso:
+            k32.SetEvent(ctypes.c_void_p(_aviso))
+        return otro
+    import fcntl
+    import tempfile
+    _candado = open(os.path.join(tempfile.gettempdir(), "djmonkey.lock"), "w")
+    try:
+        fcntl.flock(_candado, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return False
+    except OSError:
+        return True
+
+
+def me_avisaron():
+    """(Windows) True si otra copia intento abrirse."""
+    if not _aviso:
+        return False
+    import ctypes
+    return ctypes.windll.kernel32.WaitForSingleObject(ctypes.c_void_p(_aviso), 0) == 0
+
+
 def main():
+    if ya_esta_corriendo():
+        return
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     clave = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in MASCOTAS else MASCOTA_DEFAULT
