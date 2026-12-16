@@ -20,6 +20,7 @@ ESCALA = 3          # tamano de cada pixel del sprite en pantalla
 FPS = 30
 VELOCIDAD = 1.5     # pixeles de pantalla por cuadro
 PROB_TREPAR = 0.6   # al llegar a una esquina: trepar o darse la vuelta
+ATAJO_F = 9         # tecla de atajo para abrir el menu: F9 (solo Windows)
 
 BLANCO = QColor("#ffffff")
 NEGRO = QColor("#111111")
@@ -77,11 +78,12 @@ def poner_inicio_windows(activar):
 
 # ---------------------------------------------------------------- menu dibujado
 # Globo estilo dibujado a mano: contorno blanco grueso, fondo negro, iconos gordos.
-U = ESCALA / 3                       # el globo escala junto con la mascota
+TAMANO_MENU = 0.8                    # 1.0 = tamano original del globo
+U = ESCALA / 3 * TAMANO_MENU         # el globo escala junto con la mascota
 CUERPO_W, CUERPO_H = 128 * U, 50 * U
 COLA_H = 13 * U                      # alto del piquito
 MARGEN = 6 * U                       # aire para el trazo
-TRAZO = 3.4 * U
+TRAZO = 3.8 * U
 ICONO = 25 * U
 
 
@@ -130,25 +132,35 @@ def _temblar(poly, semilla, amp, paso):
     return res
 
 
-def _icono(nombre, cx, cy, s):
-    """Formas de los iconos (centrados en cx, cy, tamano s)."""
+def _icono(nombre, cx, cy, s, semilla):
+    """Formas de los iconos, chuecas a proposito como dibujadas a mano."""
+    rnd = random.Random(semilla)
+    giro = math.radians(rnd.uniform(-5, 5))
+    cos_g, sin_g = math.cos(giro), math.sin(giro)
+
+    def figura(puntos, chueco=0.06):
+        """Poligono con esquinas movidas al azar y todo el icono un poco girado."""
+        pts = []
+        for x, y in puntos:
+            x += rnd.uniform(-chueco, chueco)
+            y += rnd.uniform(-chueco, chueco)
+            pts.append(QPointF(cx + (x * cos_g - y * sin_g) * s, cy + (x * sin_g + y * cos_g) * s))
+        p.addPolygon(QPolygonF(pts))
+        p.closeSubpath()
+
+    def barra(x0, x1, y0=-0.46, y1=0.46):
+        figura([(x0, y0), (x1, y0 + rnd.uniform(-0.04, 0.04)), (x1, y1), (x0, y1 + rnd.uniform(-0.04, 0.04))])
+
     p = QPainterPath()
-    h = s * 0.46
     if nombre in ("prev", "next"):
         sg = -1 if nombre == "prev" else 1
-        barra = s * 0.17
-        xb = cx + sg * (s / 2 - barra / 2)
-        p.addRect(QRectF(xb - barra / 2, cy - h, barra, 2 * h))
-        punta, base = cx + sg * (s / 2 - barra - s * 0.06), cx - sg * s / 2
-        p.addPolygon(QPolygonF([QPointF(base, cy - h), QPointF(punta, cy), QPointF(base, cy + h)]))
+        barra(sg * 0.52, sg * 0.37)
+        figura([(-sg * 0.5, -0.47), (sg * 0.17, rnd.uniform(-0.05, 0.05)), (-sg * 0.5, 0.45)])
     elif nombre == "pause":
-        w = s * 0.3
-        p.addRect(QRectF(cx - s * 0.42, cy - h, w, 2 * h))
-        p.addRect(QRectF(cx + s * 0.12, cy - h, w, 2 * h))
+        barra(-0.42, -0.12)
+        barra(0.1, 0.4)
     else:  # play
-        p.addPolygon(QPolygonF([QPointF(cx - s * 0.36, cy - h), QPointF(cx + s * 0.48, cy),
-                                QPointF(cx - s * 0.36, cy + h)]))
-    p.closeSubpath()
+        figura([(-0.36, -0.47), (0.48, rnd.uniform(-0.04, 0.04)), (-0.34, 0.46)])
     return p
 
 
@@ -213,7 +225,8 @@ class Burbuja(QWidget):
             color = RESALTE if self.hover == i else BLANCO
             c = self._centro_boton(i)
             dy = 1.5 * U if self.presionado == i else 0
-            icono = _a_mano(_icono(nombre, c.x(), c.y() + dy, ICONO), semilla=11 + i, amp=0.5 * U, paso=2.5)
+            icono = _a_mano(_icono(nombre, c.x(), c.y() + dy, ICONO, semilla=5 + i * 13),
+                            semilla=11 + i, amp=0.9 * U, paso=2.5)
             p.setPen(QPen(color, 2.6 * U, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             p.setBrush(color)
             p.drawPath(icono)
@@ -328,6 +341,9 @@ class Mascota(QWidget):
         self.espera = 0
         self.parpadeo = 0
         self.arrastre_inicio = None
+        self.salto = 0
+        self.click_pendiente = QTimer(self, singleShot=True, timeout=self.alternar_menu,
+                                      interval=QApplication.styleHints().mouseDoubleClickInterval())
 
         self.burbuja = Burbuja(self)
         self.timer = QTimer(self, interval=1000 // FPS, timeout=self._tick)
@@ -405,12 +421,18 @@ class Mascota(QWidget):
         if self.size() != pm.size():
             self.resize(pm.size())
         if self.modo != "arrastre":
-            self.move(int(self.cx - pm.width() / 2), int(self.cy - pm.height() / 2))
+            # saltito (al cambiar de cancion): se aleja un poco del borde
+            alto = math.sin(math.pi * self.salto / 12) * 9 if self.salto else 0
+            sx, sy = {self.ABAJO: (0, -1), self.ARRIBA: (0, 1),
+                      self.DERECHA: (-1, 0), self.IZQUIERDA: (1, 0)}[self.borde]
+            self.move(int(self.cx - pm.width() / 2 + sx * alto), int(self.cy - pm.height() / 2 + sy * alto))
         self.update()
 
     # ---------------------------------------------------------- animacion
     def _tick(self):
         self.t += 1
+        if self.salto:
+            self.salto -= 1
         if self.parpadeo > 0:
             self.parpadeo -= 1
         elif random.random() < 0.01:
@@ -459,6 +481,41 @@ class Mascota(QWidget):
         if self.modo == "menu":
             self.modo = "caminar"
 
+    def alternar_menu(self):
+        if self.modo == "menu":
+            self.cerrar_menu()
+        else:
+            self.abrir_menu()
+
+    def siguiente_cancion(self):
+        spotify.siguiente()
+        self.salto = 12
+        if self.burbuja.isVisible():
+            QTimer.singleShot(500, self.burbuja._refrescar)
+
+    # ---------------------------------------------------------- atajo de teclado (Windows)
+    def registrar_atajo(self):
+        if not sys.platform.startswith("win"):
+            return
+        import ctypes
+        ok = ctypes.windll.user32.RegisterHotKey(int(self.winId()), 1, 0x4000, 0x6F + ATAJO_F)
+        if not ok:
+            print(f"No se pudo usar F{ATAJO_F}: otra app ya lo tiene. Cambia ATAJO_F en main.py.")
+        QApplication.instance().aboutToQuit.connect(
+            lambda: ctypes.windll.user32.UnregisterHotKey(int(self.winId()), 1))
+
+    def nativeEvent(self, tipo, mensaje):
+        if sys.platform.startswith("win"):
+            import ctypes.wintypes
+            nombre = tipo.data() if hasattr(tipo, "data") else bytes(tipo)
+            if nombre == b"windows_generic_MSG":
+                msg = ctypes.wintypes.MSG.from_address(int(mensaje))
+                if msg.message == 0x0312 and msg.wParam == 1:   # WM_HOTKEY
+                    self.alternar_menu()
+                    self.burbuja.fuera = -8   # da mas tiempo si se abrio con teclado
+                    return True, 0
+        return super().nativeEvent(tipo, mensaje)
+
     # ---------------------------------------------------------- mouse
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
@@ -476,6 +533,11 @@ class Mascota(QWidget):
         if self.modo == "arrastre":
             self.move(pos0 + delta)
 
+    def mouseDoubleClickEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.click_pendiente.stop()      # no abrir el menu: es doble click
+            self.siguiente_cancion()
+
     def mouseReleaseEvent(self, e):
         if e.button() != Qt.LeftButton or not self.arrastre_inicio:
             return
@@ -491,10 +553,8 @@ class Mascota(QWidget):
             self.espera = FPS * 2
             self._proyectar()
             self._actualizar_ventana()
-        elif self.modo == "menu":
-            self.cerrar_menu()
         else:
-            self.abrir_menu()
+            self.click_pendiente.start()     # espera por si es doble click
 
     def contextMenuEvent(self, e):
         menu = QMenu()
@@ -527,6 +587,7 @@ def main():
     clave = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in MASCOTAS else MASCOTA_DEFAULT
     mascota = Mascota(clave)
     mascota.show()
+    mascota.registrar_atajo()
     sys.exit(app.exec())
 
 

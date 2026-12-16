@@ -14,7 +14,9 @@ Necesitas Python 3.11 o mas nuevo (python.org, marca "Add python to PATH").
 - `crear_exe.bat`: crea `dist\DJMonkey.exe` para usarlo sin Python.
 
 ## Uso
-- **Click izquierdo**: abre/cierra el menu de Spotify. Pasa el mouse sobre el globito para ver la cancion.
+- **Click**: abre/cierra el menu de Spotify. Pasa el mouse sobre el globito para ver la cancion.
+- **Doble click**: siguiente cancion (el mono da un saltito).
+- **F9**: abre/cierra el menu desde cualquier lado (solo Windows; se cambia con `ATAJO_F` en `main.py`).
 - **Arrastrar**: lo mueves y se pega al borde mas cercano.
 - **Click derecho**: Quedarse quieto / Iniciar con Windows / Salir.
 
@@ -31,3 +33,4 @@ dibujadas con filas de letras (1 letra = 1 pixel) y su paleta. Luego: `python ma
 
 ## Tamano
 Cambia `ESCALA` al inicio de `main.py` (pixeles de pantalla por pixel del sprite, ahora 3).
+El menu tiene su propio tamano: `TAMANO_MENU` (ahora 0.8).
