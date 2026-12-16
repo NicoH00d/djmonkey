@@ -72,7 +72,8 @@ QLabel#nota { color: #9a9a9a; font-size: 16px; }
 QPushButton { color: white; background: #111; border: 2px solid white; border-radius: 9px;
               padding: 4px 12px; font-size: 19px; }
 QPushButton:hover { color: #d8a067; border-color: #d8a067; }
-QPushButton#tecla { min-width: 120px; }
+QPushButton#tecla { min-width: 130px; font-family: 'Segoe UI', 'Helvetica Neue', 'Arial';
+                    font-size: 15px; font-weight: bold; }
 QPushButton#tecla:checked { color: #1b1b1b; background: #d8a067; border-color: #d8a067; }
 QPushButton#quitar { border: none; padding: 2px 6px; }
 QCheckBox::indicator { width: 16px; height: 16px; border: 2px solid white; border-radius: 4px; }
