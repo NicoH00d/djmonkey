@@ -1,17 +1,21 @@
 """Control de Spotify sin API ni login.
 
-- Windows: teclas multimedia del sistema (Spotify las recibe).
+- Windows: controles de medios del sistema (teclas multimedia como plan B).
 - macOS:   AppleScript a la app de Spotify.
 - Linux:   MPRIS por D-Bus (playerctl si esta instalado).
 """
+import os
 import shutil
 import subprocess
 import sys
 
+# en Windows, que los comandos no abran una ventanita negra
+_SIN_VENTANA = 0x08000000 if sys.platform.startswith("win") else 0
+
 
 def _run(cmd):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=2)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=3, creationflags=_SIN_VENTANA)
         return r.stdout.strip()
     except Exception:
         return ""
@@ -153,3 +157,23 @@ def play_pausa():
 
 def siguiente():
     _accion("next")
+
+
+def abierto():
+    """True si la app de Spotify esta corriendo."""
+    if sys.platform.startswith("win"):
+        return "spotify.exe" in _run(["tasklist", "/FI", "IMAGENAME eq Spotify.exe", "/NH"]).lower()
+    nombre = "Spotify" if sys.platform == "darwin" else "spotify"
+    return bool(_run(["pgrep", "-x", nombre]))
+
+
+def abrir():
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile("spotify:")          # sirve para la version normal y la de la Store
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-a", "Spotify"])
+        else:
+            subprocess.Popen(["spotify"] if shutil.which("spotify") else ["xdg-open", "spotify:"])
+    except Exception:
+        pass

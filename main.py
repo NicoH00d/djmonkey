@@ -11,7 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import (QAction, QColor, QCursor, QPainter, QPainterPath, QPen, QPixmap,
+from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap,
                            QPolygonF, QTransform)
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
@@ -185,7 +185,7 @@ def _icono(nombre, cx, cy, s, semilla):
 
 class Burbuja(QWidget):
     """Globito dibujado con anterior / play-pausa / siguiente."""
-    datos = Signal(object, object)   # (estado, cancion) que llegan del hilo de Spotify
+    datos = Signal(object, object, object)   # (abierto, estado, cancion) del hilo de Spotify
 
     def __init__(self, mascota):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
@@ -202,6 +202,8 @@ class Burbuja(QWidget):
         self.estado = None
         self.fuera = 0
         self.boton_antes = False
+        self.spotify_abierto = True       # si no, el globo ofrece abrir Spotify
+        self.abriendo = False
         self.vigia = QTimer(self, interval=50, timeout=self._vigilar)
         self.datos.connect(self._poner_datos)
 
@@ -242,6 +244,19 @@ class Burbuja(QWidget):
         p.setBrush(NEGRO)
         p.drawPath(self._forma())
 
+        if not self.spotify_abierto:
+            p.setFont(self._letra())
+            p.setPen(RESALTE if self.hover == 0 and not self.abriendo else BLANCO)
+            c = self._cuerpo().translated(0, 1.5 * U if self.presionado == 0 else 0)
+            p.save()
+            p.translate(c.center())
+            p.rotate(-2)                      # un poco chueco, como escrito a mano
+            p.translate(-c.center())
+            p.drawText(c, Qt.AlignCenter, self._texto())
+            p.restore()
+            p.end()
+            return
+
         medio = "play" if self.estado == "paused" else "pause"
         for i, nombre in enumerate(("prev", medio, "next")):
             color = RESALTE if self.hover == i else BLANCO
@@ -268,16 +283,39 @@ class Burbuja(QWidget):
         def tarea():
             if espera:
                 time.sleep(espera)
-            self.datos.emit(spotify.estado(), spotify.cancion())
+            if spotify.abierto():
+                self.datos.emit(True, spotify.estado(), spotify.cancion())
+            else:
+                self.datos.emit(False, None, None)
         en_fondo(tarea)
 
-    def _poner_datos(self, estado, cancion):
+    def _poner_datos(self, abierto, estado, cancion):
+        self.spotify_abierto = abierto
+        if abierto:
+            self.abriendo = False
         if estado:
             self.estado = estado
         self.setToolTip(cancion or "")
         self.update()
 
+    def _letra(self):
+        """Letra tipo escrita a mano, ajustada para que quepa en el globo."""
+        f = QFont()
+        f.setFamilies(["Segoe Print", "Comic Sans MS", "Chalkboard SE", "Comic Neue", "Sans Serif"])
+        f.setBold(True)
+        tam = int(17 * U)
+        while tam > 7:
+            f.setPixelSize(tam)
+            if QFontMetrics(f).horizontalAdvance(self._texto()) < CUERPO_W - 16 * U:
+                break
+            tam -= 1
+        return f
+
+    def _texto(self):
+        return "abriendo..." if self.abriendo else "abrir Spotify"
+
     def cerrar(self):
+        self.abriendo = False
         self.vigia.stop()
         self.hide()
 
@@ -309,6 +347,8 @@ class Burbuja(QWidget):
 
     # --- mouse
     def _boton_en(self, pos):
+        if not self.spotify_abierto:          # todo el globo es el boton "abrir Spotify"
+            return 0 if self._cuerpo().contains(QPointF(pos)) else None
         for i in range(3):
             if self._rect_boton(i).contains(QPointF(pos)):
                 return i
@@ -335,6 +375,13 @@ class Burbuja(QWidget):
         self.presionado = None
         self.update()
         if b is None or b != self._boton_en(e.position().toPoint()):
+            return
+        if not self.spotify_abierto:
+            if not self.abriendo:
+                self.abriendo = True
+                en_fondo(spotify.abrir)
+                for s in (3, 3, 4):           # revisa varias veces mientras abre
+                    self.pedir_datos(espera=s)
             return
         en_fondo([spotify.anterior, spotify.play_pausa, spotify.siguiente][b])
         if b == 1 and self.estado:
