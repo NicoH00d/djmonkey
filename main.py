@@ -10,7 +10,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap,
                            QPolygonF, QTransform)
 from PySide6.QtWidgets import QApplication, QMenu, QToolTip, QWidget
@@ -102,7 +102,7 @@ U = ESCALA / 3 * TAMANO_MENU         # el globo escala junto con la mascota
 CUERPO_W, CUERPO_H = 128 * U, 50 * U
 COLA_H = 13 * U                      # alto del piquito
 MARGEN = 6 * U                       # aire para el trazo
-EXTRA = 8 * U                        # espacio arriba/derecha para el circulito de ayuda
+EXTRA = 8 * U                        # espacio arriba/izquierda para el circulito de ayuda
 TRAZO = 3.8 * U
 ICONO = 25 * U
 
@@ -212,7 +212,7 @@ class Burbuja(QWidget):
     # --- geometria
     def _cuerpo(self):
         y = MARGEN + EXTRA + (COLA_H if self.cola_arriba else 0)
-        return QRectF(MARGEN, y, CUERPO_W, CUERPO_H)
+        return QRectF(MARGEN + EXTRA, y, CUERPO_W, CUERPO_H)
 
     def _centro_boton(self, i):
         c = self._cuerpo()
@@ -275,10 +275,10 @@ class Burbuja(QWidget):
 
     # --- signo de ayuda
     def _rect_ayuda(self):
-        """Circulito de ayuda montado en la esquina de arriba a la derecha del globo."""
+        """Circulito de ayuda montado en la esquina de arriba a la izquierda del globo."""
         c = self._cuerpo()
         r = 7.5 * U
-        centro = QPointF(c.right() - 2 * U, c.top() + 1 * U)
+        centro = QPointF(c.left() + 2 * U, c.top() + 1 * U)
         return QRectF(centro.x() - r, centro.y() - r, 2 * r, 2 * r)
 
     def _pintar_ayuda(self, p):
@@ -296,10 +296,24 @@ class Burbuja(QWidget):
         p.setPen(RESALTE if self.hover_ayuda else BLANCO)
         p.save()
         p.translate(r.center())
-        p.rotate(10)                          # chueco, como dibujado
+        p.rotate(-10)                         # chueco, como dibujado
         p.translate(-r.center())
         p.drawText(r, Qt.AlignCenter, "?")
         p.restore()
+
+    def _pos_ayuda(self):
+        """Donde va la ayuda: arriba del globo (o abajo si no cabe), sin tapar los botones."""
+        f = QFont()
+        f.setFamilies(["Segoe Print", "Comic Sans MS", "Chalkboard SE"])
+        f.setBold(True)
+        alto = QFontMetrics(f).boundingRect(QRect(0, 0, 2000, 2000), 0, self.texto_ayuda()).height() + 16
+        r = self._rect_ayuda()
+        arriba = self.mapToGlobal(QPoint(int(r.left()), int(r.top()) - alto - 4))
+        pantalla = self.mascota.pantalla()
+        if arriba.y() < pantalla.top():
+            arriba = self.mapToGlobal(QPoint(int(r.left()), self.height() + 4))
+        # Qt mueve el globito un poco abajo/derecha del punto: se compensa
+        return arriba - QPoint(2, 21 if sys.platform.startswith("win") else 16)
 
     @staticmethod
     def texto_ayuda():
@@ -406,9 +420,7 @@ class Burbuja(QWidget):
         if ayuda != self.hover_ayuda:
             self.hover_ayuda = ayuda
             if ayuda:
-                r = self._rect_ayuda()
-                QToolTip.showText(self.mapToGlobal(QPoint(int(r.left()), int(r.bottom() + 4 * U))),
-                                  self.texto_ayuda(), self)
+                QToolTip.showText(self._pos_ayuda(), self.texto_ayuda(), self)
             else:
                 QToolTip.hideText()
             self.update()
