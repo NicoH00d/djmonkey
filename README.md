@@ -1,6 +1,10 @@
 # djmonkey
 
-Un monito pixel art que camina por los bordes de tu pantalla.
+Un monito pixel art que pasea por los bordes de tu pantalla: camina abajo,
+escala las paredes y se cuelga del techo.
+
+![preview](preview.png)
+
 Al darle click sale un globito con: anterior | play/pausa | siguiente.
 
 ## Windows (rapido)
@@ -22,5 +26,8 @@ Si eso falla, usa las teclas multimedia.
 macOS (AppleScript) y Linux (D-Bus) tambien funcionan: `pip install -r requirements.txt` y `python main.py`.
 
 ## Agregar mascotas
-Edita `mascotas.py`: cada mascota es una lista de filas de letras (1 letra = 1 pixel)
-con su paleta. Luego: `python main.py <clave>`.
+Edita `mascotas.py`: cada mascota tiene 3 poses (caminar, trepar, colgar) de 2 cuadros,
+dibujadas con filas de letras (1 letra = 1 pixel) y su paleta. Luego: `python main.py <clave>`.
+
+## Tamano
+Cambia `ESCALA` al inicio de `main.py` (pixeles de pantalla por pixel del sprite, ahora 3).

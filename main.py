@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QWidget
 import spotify
 from mascotas import MASCOTA_DEFAULT, MASCOTAS
 
-ESCALA = 4          # tamano de cada pixel del sprite en pantalla
+ESCALA = 3          # tamano de cada pixel del sprite en pantalla
 FPS = 30
 VELOCIDAD = 1.5     # pixeles de pantalla por cuadro
 PROB_TREPAR = 0.6   # al llegar a una esquina: trepar o darse la vuelta
@@ -241,13 +241,12 @@ class Mascota(QWidget):
 
         datos = MASCOTAS[clave]
         pal = datos["paleta"]
-        self.cuadros = {
-            "caminar": [pixmap_de_filas(f, pal, ESCALA) for f in datos["caminar"]],
-            "quieto": [pixmap_de_filas(f, pal, ESCALA) for f in datos["quieto"]],
-            "parpadeo": [pixmap_de_filas(datos["parpadeo"], pal, ESCALA)],
-        }
-        base = self.cuadros["quieto"][0]
-        self.sw, self.sh = base.width(), base.height()
+        # cuadros[pose] = [cuadro1, cuadro2, parpadeo]
+        self.cuadros = {}
+        for pose, filas in datos["poses"].items():
+            pms = [pixmap_de_filas(f, pal, ESCALA) for f in filas]
+            pms.append(pixmap_de_filas([f.replace("e", "b") for f in filas[0]], pal, ESCALA))
+            self.cuadros[pose] = pms
         self._cache = {}
 
         self.borde = self.ABAJO
@@ -255,9 +254,9 @@ class Mascota(QWidget):
         g = self.pantalla()
         self.cx = g.left() + g.width() * random.uniform(0.2, 0.8)
         self.cy = 0
+        self.modo = "caminar"              # caminar | quieto | menu | arrastre
         self._proyectar()
 
-        self.modo = "caminar"              # caminar | quieto | menu | arrastre
         self.pausado = False
         self.t = 0
         self.espera = 0
@@ -278,42 +277,62 @@ class Mascota(QWidget):
         g = self.pantalla()
         return g.left(), g.top(), g.left() + g.width(), g.top() + g.height()
 
+    def _pose(self, borde=None):
+        if self.modo == "arrastre":
+            return "colgar"                  # lo cargas de las manos
+        borde = self.borde if borde is None else borde
+        if borde == self.ABAJO:
+            return "caminar"
+        if borde == self.ARRIBA:
+            return "colgar"
+        return "trepar"
+
+    def _espejo(self):
+        """Los sprites miran a la derecha: se voltean segun el lado o la direccion."""
+        if self.modo == "arrastre":
+            return False
+        if self.borde == self.ABAJO:
+            return self.dir < 0              # camina a la izquierda
+        if self.borde == self.ARRIBA:
+            return self.dir > 0              # en el techo, dir +1 va a la izquierda
+        return self.borde == self.IZQUIERDA  # pared izquierda: pared a su izquierda
+
     def _proyectar(self):
         """Pega la mascota a su borde actual y la mantiene dentro de la pantalla."""
         L, T, R, B = self._limites()
-        sw, sh = self.sw / 2, self.sh / 2
+        pm = self.cuadros[self._pose()][0]
+        w, h = pm.width() / 2, pm.height() / 2
         if self.borde == self.ABAJO:
-            self.cy = B - sh
-            self.cx = min(max(self.cx, L + sw), R - sw)
+            self.cy = B - h
+            self.cx = min(max(self.cx, L + w), R - w)
         elif self.borde == self.ARRIBA:
-            self.cy = T + sh
-            self.cx = min(max(self.cx, L + sw), R - sw)
+            self.cy = T + h
+            self.cx = min(max(self.cx, L + w), R - w)
         elif self.borde == self.DERECHA:
-            self.cx = R - sh
-            self.cy = min(max(self.cy, T + sw), B - sw)
+            self.cx = R - w
+            self.cy = min(max(self.cy, T + h), B - h)
         else:
-            self.cx = L + sh
-            self.cy = min(max(self.cy, T + sw), B - sw)
+            self.cx = L + w
+            self.cy = min(max(self.cy, T + h), B - h)
 
-    def _sprite(self, tipo, i):
-        rot = 0 if self.modo == "arrastre" else -90 * self.borde
-        espejo = self.dir < 0 and self.modo != "arrastre"
-        clave = (tipo, i, rot, espejo)
+    def _sprite(self, pose, i):
+        espejo = self._espejo()
+        clave = (pose, i, espejo)
         if clave not in self._cache:
-            pm = self.cuadros[tipo][i]
+            pm = self.cuadros[pose][i]
             if espejo:
                 pm = pm.transformed(QTransform().scale(-1, 1))
-            if rot:
-                pm = pm.transformed(QTransform().rotate(rot))
             self._cache[clave] = pm
         return self._cache[clave]
 
     def _cuadro_actual(self):
+        pose = self._pose()
         if self.modo == "caminar":
-            return self._sprite("caminar", (self.t // 8) % len(self.cuadros["caminar"]))
+            lento = 8 if pose == "caminar" else 12
+            return self._sprite(pose, (self.t // lento) % 2)
         if self.parpadeo > 0:
-            return self._sprite("parpadeo", 0)
-        return self._sprite("quieto", 0)
+            return self._sprite(pose, 2)
+        return self._sprite(pose, 0)
 
     def _actualizar_ventana(self):
         pm = self._cuadro_actual()
@@ -344,7 +363,7 @@ class Mascota(QWidget):
         self._actualizar_ventana()
 
     def _caminar(self):
-        v = VELOCIDAD * self.dir
+        v = VELOCIDAD * self.dir * (1 if self.borde == self.ABAJO else 0.7)
         dx, dy = {self.ABAJO: (v, 0), self.DERECHA: (0, -v),
                   self.ARRIBA: (-v, 0), self.IZQUIERDA: (0, v)}[self.borde]
         antes = (self.cx, self.cy)

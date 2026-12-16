@@ -1,8 +1,13 @@
 """Sprites de las mascotas en pixel art.
 
-Cada mascota es una lista de filas de texto: cada letra es un pixel con el
-color indicado en su paleta, y '.' es transparente. La mascota debe mirar
-hacia la DERECHA con los pies en la ultima fila.
+Cada cuadro es una lista de filas de texto: cada letra es un pixel con el
+color indicado en su paleta, y '.' es transparente. Todas miran a la DERECHA.
+
+Poses (2 cuadros de animacion cada una):
+- caminar: pies en la ultima fila (borde de abajo).
+- trepar:  manos y pies tocando la columna de la derecha (paredes).
+- colgar:  manos en la primera fila (techo).
+El parpadeo se genera solo cambiando los ojos ('e') por piel ('b').
 
 Para agregar otra mascota, copia el bloque de "mono" y cambia filas y paleta.
 """
@@ -23,6 +28,88 @@ _MONO_BASE = [
     "......aa.dbccbdd.",
 ]
 
+# Escalando: la pared esta a la derecha.
+_MONO_TREPAR1 = [
+    "............bb",
+    "..aaaaaa...cbb",
+    ".aaabbbba..c..",
+    ".aabbbbbb.c...",
+    "bbabebbbe.c...",
+    "bbabbbbbbbc...",
+    ".aaabbbbbc....",
+    "...aacccc.....",
+    "...aaccbddddbb",
+    "...aacbc......",
+    "...aacbc......",
+    "...aaccc......",
+    "...aaccccccc..",
+    "..a.dd....ccbb",
+    ".a....dd......",
+    ".a......dddddd",
+    "..aa..........",
+]
+
+_MONO_TREPAR2 = [
+    "...........dd.",
+    "..aaaaaa..ddd.",
+    ".aaabbbba.d...",
+    ".aabbbbbb.d...",
+    "bbabebbbe.d...",
+    "bbabbbbbbbd...",
+    ".aaabbbbbd....",
+    "...aacccc.....",
+    "...aacccccccbb",
+    "...aacbc......",
+    "...aacbc......",
+    "...aaccc......",
+    "...aaccdddd...",
+    "..a.cc...ddddd",
+    ".a...cc.......",
+    ".a....cccccbbb",
+    "..aa..........",
+]
+
+# Colgado del techo (techo arriba).
+_MONO_COLGAR1 = [
+    "..dd......bb..",
+    "...d......c...",
+    "...d.....c....",
+    "...daaaaac....",
+    "...aaabbbca...",
+    "...aabbbbbb...",
+    "..bbabebbbe...",
+    "..bbabbbbbbb..",
+    "...aaabbbbbb..",
+    "....aacccc....",
+    "....aacbcc....",
+    "....aacccc....",
+    "....aaccc.....",
+    "...aa.cc.dd...",
+    "..a..cc...d...",
+    "..a..bb...dd..",
+    "...aa.........",
+]
+
+_MONO_COLGAR2 = [
+    "..........bb..",
+    "..........c...",
+    ".........c....",
+    "....aaaaac....",
+    "...aaabbbca...",
+    "...aabbbbbb...",
+    "..bbabebbbe...",
+    "..bbabbbbbbb..",
+    "...aaabbbbbb..",
+    "..d.aacccc....",
+    "..dd.acbcc....",
+    "....aacccc....",
+    "....aaccc.....",
+    "...aa.cc.dd...",
+    "..a...cc.dd...",
+    "..a...bb..dd..",
+    "...aa.........",
+]
+
 
 def _paso(filas):
     """Segundo cuadro de caminata: el cuerpo baja un pixel y la cola se mueve."""
@@ -37,10 +124,6 @@ def _paso(filas):
     return nuevo
 
 
-def _parpadeo(filas):
-    return [f.replace("e", "b") for f in filas]
-
-
 MASCOTAS = {
     "mono": {
         "nombre": "Mono",
@@ -51,9 +134,11 @@ MASCOTAS = {
             "d": "#5f200e",  # cafe oscuro
             "e": "#201b18",  # ojos
         },
-        "caminar": [_MONO_BASE, _paso(_MONO_BASE)],
-        "quieto": [_MONO_BASE],
-        "parpadeo": _parpadeo(_MONO_BASE),
+        "poses": {
+            "caminar": [_MONO_BASE, _paso(_MONO_BASE)],
+            "trepar": [_MONO_TREPAR1, _MONO_TREPAR2],
+            "colgar": [_MONO_COLGAR1, _MONO_COLGAR2],
+        },
     },
 }
 
