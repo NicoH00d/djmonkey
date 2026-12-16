@@ -1,39 +1,39 @@
 # djmonkey
 
-Un monito pixel art que pasea por los bordes de tu pantalla: camina abajo,
-escala las paredes y se cuelga del techo.
+A tiny pixel art monkey that roams the edges of your screen: it walks along the bottom,
+climbs the walls and hangs from the ceiling.
 
 ![preview](preview.png)
 
-Al darle click sale un globito con: anterior | play/pausa | siguiente.
+Click it and a little speech bubble pops up with: previous | play/pause | next.
 
-## Windows (rapido)
-Necesitas Python 3.11 o mas nuevo (python.org, marca "Add python to PATH").
+## Windows (quick start)
+You need Python 3.11 or newer (python.org, check "Add python to PATH").
 
-- `iniciar.bat`: instala lo necesario y abre la mascota.
-- `crear_exe.bat`: crea `dist\DJMonkey.exe` para usarlo sin Python.
+- `iniciar.bat`: installs what it needs and starts the monkey.
+- `crear_exe.bat`: builds `dist\DJMonkey.exe` so you can use it without Python.
 
-## Uso
-- **Click** o **F9**: abre/cierra el menu de Spotify. Pasa el mouse sobre el globito para ver la cancion.
-- **Doble click** o **F9 dos veces rapido**: siguiente cancion (el mono da un saltito).
-- **Click en cualquier otro lado**: cierra el menu.
-- Si Spotify esta cerrado, el globo dice "open Spotify" y al picarle lo abre.
-- **Arrastrar**: lo mueves y se pega al borde mas cercano.
-- **Click derecho**: Quedarse quieto / Iniciar con Windows / Salir.
+## Usage
+- **Click** or **F9**: open/close the Spotify menu. Hover over the bubble to see the current song.
+- **Double click** or **F9 twice quickly**: next song (the monkey does a little hop).
+- **Click anywhere else**: closes the menu.
+- If Spotify is closed, the bubble says "open Spotify" and opens it when clicked.
+- **Drag**: move it around; it sticks to the nearest edge (and gets scared while you hold it).
+- **Right click**: Stay still / Start with Windows / Quit.
 
-F9 y cerrar con click afuera son solo de Windows. La tecla se cambia con `ATAJO_F` en `main.py`.
+F9 and click-outside-to-close are Windows only. Change the key with `ATAJO_F` in `main.py`.
 
-## Como controla Spotify
-No necesita login ni API. En Windows usa los controles de medios del sistema
-(los mismos del panel de volumen), le habla solo a Spotify y sabe si esta sonando o en pausa.
-Si eso falla, usa las teclas multimedia.
+## How it controls Spotify
+No login or API needed. On Windows it uses the system media controls
+(the same ones as the volume flyout), talks only to Spotify and knows whether it is playing or paused.
+If that fails, it falls back to the media keys.
 
-macOS (AppleScript) y Linux (D-Bus) tambien funcionan: `pip install -r requirements.txt` y `python main.py`.
+macOS (AppleScript) and Linux (D-Bus) also work: `pip install -r requirements.txt` and `python main.py`.
 
-## Agregar mascotas
-Edita `mascotas.py`: cada mascota tiene 3 poses (caminar, trepar, colgar) de 2 cuadros,
-dibujadas con filas de letras (1 letra = 1 pixel) y su paleta. Luego: `python main.py <clave>`.
+## Adding pets
+Edit `mascotas.py`: each pet has poses (walk, climb, hang, scared), each with its animation frames,
+drawn as rows of letters (1 letter = 1 pixel) plus a palette. Then: `python main.py <key>`.
 
-## Tamano
-Cambia `ESCALA` al inicio de `main.py` (pixeles de pantalla por pixel del sprite, ahora 3).
-El menu tiene su propio tamano: `TAMANO_MENU` (ahora 0.8).
+## Size
+Change `ESCALA` at the top of `main.py` (screen pixels per sprite pixel, currently 3).
+The menu has its own size: `TAMANO_MENU` (currently 0.8).

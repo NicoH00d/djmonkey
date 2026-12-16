@@ -601,7 +601,7 @@ class Mascota(QWidget):
         import ctypes
         ok = ctypes.windll.user32.RegisterHotKey(int(self.winId()), 1, 0x4000, 0x6F + ATAJO_F)
         if not ok:
-            print(f"No se pudo usar F{ATAJO_F}: otra app ya lo tiene. Cambia ATAJO_F en main.py.")
+            print(f"Could not use F{ATAJO_F}: another app already has it. Change ATAJO_F in main.py.")
         QApplication.instance().aboutToQuit.connect(
             lambda: ctypes.windll.user32.UnregisterHotKey(int(self.winId()), 1))
 
@@ -658,13 +658,13 @@ class Mascota(QWidget):
 
     def contextMenuEvent(self, e):
         menu = QMenu()
-        quieto = QAction("Pasear" if self.pausado else "Quedarse quieto", menu)
+        quieto = QAction("Walk around" if self.pausado else "Stay still", menu)
         quieto.triggered.connect(self._alternar_pausa)
-        salir = QAction("Salir", menu)
+        salir = QAction("Quit", menu)
         salir.triggered.connect(QApplication.quit)
         menu.addAction(quieto)
         if sys.platform.startswith("win"):
-            inicio = QAction("Iniciar con Windows", menu, checkable=True)
+            inicio = QAction("Start with Windows", menu, checkable=True)
             inicio.setChecked(inicio_windows_activo())
             inicio.toggled.connect(poner_inicio_windows)
             menu.addAction(inicio)
