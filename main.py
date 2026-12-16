@@ -3,12 +3,14 @@ Click izquierdo: abre/cierra el mini menu de Spotify.
 Arrastrar: mueve la mascota (se pega al borde mas cercano).
 Click derecho: opciones (quedarse quieto, salir).
 """
+import math
 import os
 import random
 import sys
 
-from PySide6.QtCore import QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QCursor, QPainter, QPixmap, QTransform
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import (QAction, QColor, QCursor, QPainter, QPainterPath, QPen, QPixmap,
+                           QPolygonF, QTransform)
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 import spotify
@@ -73,23 +75,85 @@ def poner_inicio_windows(activar):
                 pass
 
 
-# ---------------------------------------------------------------- iconos menu
-ICONOS = {
-    "prev": ["X....X.", "X...XX.", "X..XXX.", "X.XXXX.", "X..XXX.", "X...XX.", "X....X."],
-    "next": [".X....X", ".XX...X", ".XXX..X", ".XXXX.X", ".XXX..X", ".XX...X", ".X....X"],
-    "play": [".X.....", ".XX....", ".XXX...", ".XXXX..", ".XXX...", ".XX....", ".X....."],
-    "pause": [".XX.XX."] * 7,
-    "playpause": [".......", "X...X.X", "XX..X.X", "XXX.X.X", "XX..X.X", "X...X.X", "......."],
-}
+# ---------------------------------------------------------------- menu dibujado
+# Globo estilo dibujado a mano: contorno blanco grueso, fondo negro, iconos gordos.
+U = ESCALA / 3                       # el globo escala junto con la mascota
+CUERPO_W, CUERPO_H = 128 * U, 50 * U
+COLA_H = 13 * U                      # alto del piquito
+MARGEN = 6 * U                       # aire para el trazo
+TRAZO = 3.4 * U
+ICONO = 25 * U
 
-ICON = 7      # tamano del icono en pixeles del sprite
-PAD = 3
-GAP = 4
-COLA = 4      # alto del piquito de la burbuja
+
+def _a_mano(path, semilla, amp=1.1 * U, paso=3.0):
+    """Le da un temblor de trazo a mano a cada contorno (determinista por semilla)."""
+    res = QPainterPath()
+    for k, poly in enumerate(path.toFillPolygons()):
+        res.addPath(_temblar(poly, semilla + k * 31, amp, paso))
+    return res
+
+
+def _temblar(poly, semilla, amp, paso):
+    pts = [QPointF(p) for p in poly]
+    if len(pts) > 1 and pts[0] == pts[-1]:
+        pts.pop()
+    n = len(pts)
+    # remuestrear el contorno cada `paso` pixeles
+    muestras, dist = [], 0.0
+    for k in range(n):
+        a, b = pts[k], pts[(k + 1) % n]
+        largo = math.hypot(b.x() - a.x(), b.y() - a.y())
+        pasos = max(1, int(largo / paso))
+        for s in range(pasos):
+            t = s / pasos
+            muestras.append((QPointF(a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t),
+                             dist + largo * t))
+        dist += largo
+    rnd = random.Random(semilla)
+    f = [rnd.uniform(0, 2 * math.pi) for _ in range(3)]
+    m = len(muestras)
+    puntos = []
+    for k, (p, d) in enumerate(muestras):
+        a, b = muestras[k - 1][0], muestras[(k + 1) % m][0]
+        nx, ny = b.y() - a.y(), a.x() - b.x()
+        ln = math.hypot(nx, ny) or 1
+        off = amp * (0.55 * math.sin(d / 11 + f[0]) + 0.3 * math.sin(d / 5.3 + f[1])
+                     + 0.15 * math.sin(d / 2.1 + f[2]))
+        puntos.append(QPointF(p.x() + nx / ln * off, p.y() + ny / ln * off))
+    # curva suave por los puntos medios
+    res = QPainterPath()
+    mid = lambda p, q: QPointF((p.x() + q.x()) / 2, (p.y() + q.y()) / 2)
+    res.moveTo(mid(puntos[-1], puntos[0]))
+    for k in range(m):
+        res.quadTo(puntos[k], mid(puntos[k], puntos[(k + 1) % m]))
+    res.closeSubpath()
+    return res
+
+
+def _icono(nombre, cx, cy, s):
+    """Formas de los iconos (centrados en cx, cy, tamano s)."""
+    p = QPainterPath()
+    h = s * 0.46
+    if nombre in ("prev", "next"):
+        sg = -1 if nombre == "prev" else 1
+        barra = s * 0.17
+        xb = cx + sg * (s / 2 - barra / 2)
+        p.addRect(QRectF(xb - barra / 2, cy - h, barra, 2 * h))
+        punta, base = cx + sg * (s / 2 - barra - s * 0.06), cx - sg * s / 2
+        p.addPolygon(QPolygonF([QPointF(base, cy - h), QPointF(punta, cy), QPointF(base, cy + h)]))
+    elif nombre == "pause":
+        w = s * 0.3
+        p.addRect(QRectF(cx - s * 0.42, cy - h, w, 2 * h))
+        p.addRect(QRectF(cx + s * 0.12, cy - h, w, 2 * h))
+    else:  # play
+        p.addPolygon(QPolygonF([QPointF(cx - s * 0.36, cy - h), QPointF(cx + s * 0.48, cy),
+                                QPointF(cx - s * 0.36, cy + h)]))
+    p.closeSubpath()
+    return p
 
 
 class Burbuja(QWidget):
-    """Globito pixel art con anterior / play-pausa / siguiente."""
+    """Globito dibujado con anterior / play-pausa / siguiente."""
 
     def __init__(self, mascota):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
@@ -98,58 +162,61 @@ class Burbuja(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_MacAlwaysShowToolWindow)
         self.setMouseTracking(True)
-        self.ancho = 1 + PAD + 3 * ICON + 2 * GAP + PAD + 1
-        self.alto_cuerpo = 1 + PAD + ICON + PAD + 1
-        self.setFixedSize(self.ancho * ESCALA, (self.alto_cuerpo + COLA) * ESCALA)
+        self.setFixedSize(int(CUERPO_W + 2 * MARGEN), int(CUERPO_H + COLA_H + 2 * MARGEN))
         self.cola_arriba = False
-        self.cola_x = self.ancho // 2
+        self.cola_x = self.width() / 2
         self.hover = None
         self.presionado = None
         self.estado = None
         self.fuera = 0
         self.vigia = QTimer(self, interval=500, timeout=self._vigilar)
 
-    # --- geometria en pixeles del sprite
-    def _y_cuerpo(self):
-        return COLA if self.cola_arriba else 0
+    # --- geometria
+    def _cuerpo(self):
+        y = MARGEN + (COLA_H if self.cola_arriba else 0)
+        return QRectF(MARGEN, y, CUERPO_W, CUERPO_H)
+
+    def _centro_boton(self, i):
+        c = self._cuerpo()
+        return QPointF(c.center().x() + (i - 1) * 37 * U, c.center().y())
 
     def _rect_boton(self, i):
-        x = 1 + PAD + i * (ICON + GAP)
-        y = self._y_cuerpo() + 1 + PAD
-        return QRect(x * ESCALA, y * ESCALA, ICON * ESCALA, ICON * ESCALA).adjusted(-6, -6, 6, 6)
+        p = self._centro_boton(i)
+        return QRectF(p.x() - 17 * U, p.y() - CUERPO_H / 2, 34 * U, CUERPO_H)
 
     def _forma(self):
-        """Conjunto de pixeles dentro del globo (cuerpo redondeado + piquito)."""
-        dentro = set()
-        y0 = self._y_cuerpo()
-        w, h = self.ancho, self.alto_cuerpo
-        for y in range(h):
-            for x in range(w):
-                if min(x, w - 1 - x) + min(y, h - 1 - y) >= 2:   # esquinas recortadas
-                    dentro.add((x, y + y0))
-        tx = max(4, min(w - 5, self.cola_x))
-        for i in range(COLA):
-            mitad = COLA - 1 - i
-            y = (y0 + h + i) if not self.cola_arriba else (COLA - 1 - i)
-            for x in range(tx - mitad, tx + mitad + 1):
-                dentro.add((x, y))
-        return dentro
+        c = self._cuerpo()
+        forma = QPainterPath()
+        forma.addRoundedRect(c, 17 * U, 17 * U)
+        tx = max(c.left() + 24 * U, min(c.right() - 24 * U, self.cola_x))
+        ancho = 10 * U
+        if self.cola_arriba:
+            tri = [QPointF(tx - ancho, c.top() + 4 * U), QPointF(tx - 1 * U, c.top() - COLA_H + 2 * U),
+                   QPointF(tx + ancho, c.top() + 4 * U)]
+        else:
+            tri = [QPointF(tx - ancho, c.bottom() - 4 * U), QPointF(tx - 1 * U, c.bottom() + COLA_H - 2 * U),
+                   QPointF(tx + ancho, c.bottom() - 4 * U)]
+        cola = QPainterPath()
+        cola.addPolygon(QPolygonF(tri))
+        cola.closeSubpath()
+        return _a_mano(forma.united(cola), semilla=7)
 
     def paintEvent(self, _):
         p = QPainter(self)
-        dentro = self._forma()
-        for (x, y) in dentro:
-            borde = any((x + dx, y + dy) not in dentro for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-            p.fillRect(x * ESCALA, y * ESCALA, ESCALA, ESCALA, BLANCO if borde else NEGRO)
-        medio = {"playing": "pause", "paused": "play"}.get(self.estado, "playpause")
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(BLANCO, TRAZO, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(NEGRO)
+        p.drawPath(self._forma())
+
+        medio = "play" if self.estado == "paused" else "pause"
         for i, nombre in enumerate(("prev", medio, "next")):
             color = RESALTE if self.hover == i else BLANCO
-            r = self._rect_boton(i).adjusted(6, 6, -6, -6)
-            off = ESCALA if self.presionado == i else 0
-            for y, fila in enumerate(ICONOS[nombre]):
-                for x, ch in enumerate(fila):
-                    if ch == "X":
-                        p.fillRect(r.x() + x * ESCALA, r.y() + y * ESCALA + off, ESCALA, ESCALA, color)
+            c = self._centro_boton(i)
+            dy = 1.5 * U if self.presionado == i else 0
+            icono = _a_mano(_icono(nombre, c.x(), c.y() + dy, ICONO), semilla=11 + i, amp=0.5 * U, paso=2.5)
+            p.setPen(QPen(color, 2.6 * U, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.setBrush(color)
+            p.drawPath(icono)
         p.end()
 
     # --- mostrar junto a la mascota
@@ -172,9 +239,9 @@ class Burbuja(QWidget):
         w, h = self.width(), self.height()
         cx = m.center().x()
         self.cola_arriba = m.top() - h < pantalla.top()
-        y = m.bottom() + 2 if self.cola_arriba else m.top() - h - 2
+        y = m.bottom() - int(MARGEN) + 2 if self.cola_arriba else m.top() - h + int(MARGEN) - 2
         x = max(pantalla.left(), min(pantalla.right() - w, cx - w // 2))
-        self.cola_x = (cx - x) // ESCALA
+        self.cola_x = cx - x
         self.move(x, y)
         self.update()
 
@@ -190,7 +257,7 @@ class Burbuja(QWidget):
     # --- mouse
     def _boton_en(self, pos):
         for i in range(3):
-            if self._rect_boton(i).contains(pos):
+            if self._rect_boton(i).contains(QPointF(pos)):
                 return i
         return None
 
@@ -241,12 +308,11 @@ class Mascota(QWidget):
 
         datos = MASCOTAS[clave]
         pal = datos["paleta"]
-        # cuadros[pose] = [cuadro1, cuadro2, parpadeo]
-        self.cuadros = {}
+        # cuadros[pose] = [cuadro1, cuadro2, ...]; parpadeo[pose] = cuadro1 con ojos cerrados
+        self.cuadros, self.parpadeos = {}, {}
         for pose, filas in datos["poses"].items():
-            pms = [pixmap_de_filas(f, pal, ESCALA) for f in filas]
-            pms.append(pixmap_de_filas([f.replace("e", "b") for f in filas[0]], pal, ESCALA))
-            self.cuadros[pose] = pms
+            self.cuadros[pose] = [pixmap_de_filas(f, pal, ESCALA) for f in filas]
+            self.parpadeos[pose] = pixmap_de_filas([f.replace("e", "b") for f in filas[0]], pal, ESCALA)
         self._cache = {}
 
         self.borde = self.ABAJO
@@ -319,7 +385,7 @@ class Mascota(QWidget):
         espejo = self._espejo()
         clave = (pose, i, espejo)
         if clave not in self._cache:
-            pm = self.cuadros[pose][i]
+            pm = self.parpadeos[pose] if i == "parpadeo" else self.cuadros[pose][i]
             if espejo:
                 pm = pm.transformed(QTransform().scale(-1, 1))
             self._cache[clave] = pm
@@ -328,10 +394,10 @@ class Mascota(QWidget):
     def _cuadro_actual(self):
         pose = self._pose()
         if self.modo == "caminar":
-            lento = 8 if pose == "caminar" else 12
-            return self._sprite(pose, (self.t // lento) % 2)
+            lento = 8 if pose == "caminar" else 10
+            return self._sprite(pose, (self.t // lento) % len(self.cuadros[pose]))
         if self.parpadeo > 0:
-            return self._sprite(pose, 2)
+            return self._sprite(pose, "parpadeo")
         return self._sprite(pose, 0)
 
     def _actualizar_ventana(self):

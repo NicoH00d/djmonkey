@@ -3,7 +3,7 @@
 Cada cuadro es una lista de filas de texto: cada letra es un pixel con el
 color indicado en su paleta, y '.' es transparente. Todas miran a la DERECHA.
 
-Poses (2 cuadros de animacion cada una):
+Poses (cada una con los cuadros de animacion que quieras):
 - caminar: pies en la ultima fila (borde de abajo).
 - trepar:  manos y pies tocando la columna de la derecha (paredes).
 - colgar:  manos en la primera fila (techo).
@@ -69,13 +69,14 @@ _MONO_TREPAR2 = [
     "..aa..........",
 ]
 
-# Colgado del techo (techo arriba).
+# Colgado del techo, avanzando mano sobre mano (4 cuadros):
+# brazo de enfrente adelante -> arriba -> atras -> suelto, y el de atras al reves.
 _MONO_COLGAR1 = [
     "..dd......bb..",
     "...d......c...",
     "...d.....c....",
     "...daaaaac....",
-    "...aaabbbca...",
+    "...aaabbbba...",
     "...aabbbbbb...",
     "..bbabebbbe...",
     "..bbabbbbbbb..",
@@ -91,11 +92,11 @@ _MONO_COLGAR1 = [
 ]
 
 _MONO_COLGAR2 = [
-    "..........bb..",
-    "..........c...",
-    ".........c....",
-    "....aaaaac....",
-    "...aaabbbca...",
+    "......bb......",
+    "......c.......",
+    "......c.......",
+    "....aacaaa....",
+    "...aaabbbba...",
     "...aabbbbbb...",
     "..bbabebbbe...",
     "..bbabbbbbbb..",
@@ -103,6 +104,46 @@ _MONO_COLGAR2 = [
     "..d.aacccc....",
     "..dd.acbcc....",
     "....aacccc....",
+    "....aaccc.....",
+    "...aa.cc.dd...",
+    "..a...cc.dd...",
+    "..a...bb..dd..",
+    "...aa.........",
+]
+
+_MONO_COLGAR3 = [
+    "..bb......dd..",
+    "...c......d...",
+    "...c.....d....",
+    "...caaaaad....",
+    "...aaabbbba...",
+    "...aabbbbbb...",
+    "..bbabebbbe...",
+    "..bbabbbbbbb..",
+    "...aaabbbbbb..",
+    "....aacccc....",
+    "....aacbcc....",
+    "....aacccc....",
+    "....aaccc.....",
+    "...aa.ccdd....",
+    "..a....ccdd...",
+    "..a.....bbdd..",
+    "...aa.........",
+]
+
+_MONO_COLGAR4 = [
+    ".......dd.....",
+    ".......d......",
+    ".......d......",
+    "....aaaaaa....",
+    "...aaabbbba...",
+    "...aabbbbbb...",
+    "..bbabebbbe...",
+    "..bbabbbbbbb..",
+    "...aaabbbbbb..",
+    "....aacccccc..",
+    "....aacbcc.c..",
+    "....aacccc.bb.",
     "....aaccc.....",
     "...aa.cc.dd...",
     "..a...cc.dd...",
@@ -137,7 +178,7 @@ MASCOTAS = {
         "poses": {
             "caminar": [_MONO_BASE, _paso(_MONO_BASE)],
             "trepar": [_MONO_TREPAR1, _MONO_TREPAR2],
-            "colgar": [_MONO_COLGAR1, _MONO_COLGAR2],
+            "colgar": [_MONO_COLGAR1, _MONO_COLGAR2, _MONO_COLGAR3, _MONO_COLGAR4],
         },
     },
 }
