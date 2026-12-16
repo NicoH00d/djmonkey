@@ -28,7 +28,8 @@ ESCALA = 3          # tamano de cada pixel del sprite en pantalla
 FPS = 30
 VELOCIDAD = 1.5     # pixeles de pantalla por cuadro
 PROB_TREPAR = 0.6   # al llegar a una esquina: trepar o darse la vuelta
-PROB_ANIMACION = 0.0012   # por cuadro caminando en el piso: bailar o cabecear (~cada 30 s)
+PROB_ANIMACION = 0.0012   # por cuadro caminando: bailar o cabecear (~cada 30 s)
+GIRADAS = ("baile", "dj")  # poses dibujadas para el piso que se giran segun el borde
 DOBLE = 0.4         # segundos para contar como doble click / doble tecla
 
 # Spotify se controla en un hilo aparte para que la ventana nunca se trabe.
@@ -608,7 +609,7 @@ class Mascota(QWidget):
             accion = "accion" if base == "caminar" else "accion_" + base
             if accion in self.cuadros:
                 return accion
-        if self.animacion and self.modo == "quieto" and base == "caminar":
+        if self.animacion and self.modo == "quieto":
             return self.animacion
         return base
 
@@ -625,8 +626,11 @@ class Mascota(QWidget):
     def _proyectar(self):
         """Pega la mascota a su borde actual y la mantiene dentro de la pantalla."""
         L, T, R, B = self._limites()
-        pm = self.cuadros[self._pose()][0]
+        pose = self._pose()
+        pm = self.cuadros[pose][0]
         w, h = pm.width() / 2, pm.height() / 2
+        if pose in GIRADAS and self.borde in (self.DERECHA, self.IZQUIERDA):
+            w, h = h, w                          # girada 90 grados en la pared
         if self.borde == self.ABAJO:
             self.cy = B - h
             self.cx = min(max(self.cx, L + w), R - w)
@@ -641,12 +645,18 @@ class Mascota(QWidget):
             self.cy = min(max(self.cy, T + h), B - h)
 
     def _sprite(self, pose, i):
-        espejo = self._espejo()
-        clave = (pose, i, espejo)
+        if pose in GIRADAS:
+            # dibujada para el piso: se voltea segun hacia donde va y se gira hacia su borde
+            espejo, giro = self.dir < 0, -90 * self.borde
+        else:
+            espejo, giro = self._espejo(), 0
+        clave = (pose, i, espejo, giro)
         if clave not in self._cache:
             pm = self.parpadeos[pose] if i == "parpadeo" else self.cuadros[pose][i]
             if espejo:
                 pm = pm.transformed(QTransform().scale(-1, 1))
+            if giro:
+                pm = pm.transformed(QTransform().rotate(giro))
             self._cache[clave] = pm
         return self._cache[clave]
 
@@ -703,7 +713,7 @@ class Mascota(QWidget):
             if random.random() < 0.004:
                 self.modo, self.espera = "quieto", random.randint(FPS * 2, FPS * 6)
                 self.animacion = None
-            elif self.borde == self.ABAJO and random.random() < PROB_ANIMACION:
+            elif random.random() < PROB_ANIMACION:
                 # se para a bailar o a cabecear como DJ un ratito
                 opciones = [a for a in ("baile", "dj") if a in self.cuadros]
                 if opciones:

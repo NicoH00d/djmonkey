@@ -8,7 +8,8 @@ Poses (cada una con los cuadros de animacion que quieras):
 - trepar:  manos y pies tocando la columna de la derecha (paredes).
 - colgar:  manos en la primera fila (techo).
 - asustado: cuando lo arrastras (opcional; si no hay, usa colgar).
-- baile, dj: animaciones al azar en el piso (opcionales).
+- baile, dj: animaciones al azar (opcionales). Se dibujan para el piso y se giran solas
+           en las paredes y el techo.
 - accion, accion_trepar, accion_colgar: levanta la mano al hacer algo, abajo,
            en la pared y en el techo (opcionales). En "manos" va el pixel de la
            mano de donde sale la chispita.
@@ -247,7 +248,7 @@ _MONO_ACCION_TREPAR = [
     "..aa..........",
 ]
 
-# Baile (al azar, en el piso): manos arriba de un lado y la cadera al otro, alternando.
+# Baile (al azar, en cualquier lado): manos arriba de un lado y la cadera al otro, alternando.
 _MONO_BAILE1 = [
     ".dd.......bb......",
     "..d........c......",
@@ -292,7 +293,7 @@ _MONO_BAILE2 = [
     "....ddd...bbb.....",
 ]
 
-# DJ (al azar, en el piso): audifonos y cabeceando con los ojos cerrados.
+# DJ (al azar, en cualquier lado): audifonos y cabeceando con los ojos cerrados.
 _MONO_DJ1 = [
     ".........kkkkkk...",
     "........kaabbbba..",
@@ -300,7 +301,7 @@ _MONO_DJ1 = [
     ".......kgabebbbe..",
     ".......kkabbbbbbb.",
     "........aaabbbbbb.",
-    "..................",
+    "........aaccdd....",
     "..aa...aaccddd....",
     "..a....aacccbdd...",
     "..a...aaabccbdd...",
