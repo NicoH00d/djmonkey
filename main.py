@@ -7,8 +7,10 @@ import math
 import os
 import random
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QAction, QColor, QCursor, QPainter, QPainterPath, QPen, QPixmap,
                            QPolygonF, QTransform)
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
@@ -20,7 +22,24 @@ ESCALA = 3          # tamano de cada pixel del sprite en pantalla
 FPS = 30
 VELOCIDAD = 1.5     # pixeles de pantalla por cuadro
 PROB_TREPAR = 0.6   # al llegar a una esquina: trepar o darse la vuelta
-ATAJO_F = 9         # tecla de atajo para abrir el menu: F9 (solo Windows)
+ATAJO_F = 9         # F9: una vez abre/cierra el menu, dos veces rapido cambia la cancion (Windows)
+DOBLE = 0.4         # segundos para contar como doble click / doble tecla
+
+# Spotify se controla en un hilo aparte para que la ventana nunca se trabe.
+_trabajador = ThreadPoolExecutor(max_workers=1)
+
+
+def en_fondo(func):
+    _trabajador.submit(func)
+
+
+def mouse_presionado():
+    """True si algun boton del mouse esta presionado en cualquier parte (Windows)."""
+    if not sys.platform.startswith("win"):
+        return False
+    import ctypes
+    g = ctypes.windll.user32.GetAsyncKeyState
+    return bool((g(0x01) | g(0x02) | g(0x04)) & 0x8000)
 
 BLANCO = QColor("#ffffff")
 NEGRO = QColor("#111111")
@@ -166,6 +185,7 @@ def _icono(nombre, cx, cy, s, semilla):
 
 class Burbuja(QWidget):
     """Globito dibujado con anterior / play-pausa / siguiente."""
+    datos = Signal(object, object)   # (estado, cancion) que llegan del hilo de Spotify
 
     def __init__(self, mascota):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
@@ -181,7 +201,9 @@ class Burbuja(QWidget):
         self.presionado = None
         self.estado = None
         self.fuera = 0
-        self.vigia = QTimer(self, interval=500, timeout=self._vigilar)
+        self.boton_antes = False
+        self.vigia = QTimer(self, interval=50, timeout=self._vigilar)
+        self.datos.connect(self._poner_datos)
 
     # --- geometria
     def _cuerpo(self):
@@ -234,13 +256,26 @@ class Burbuja(QWidget):
 
     # --- mostrar junto a la mascota
     def abrir(self):
-        self.estado = spotify.estado()
-        self.setToolTip(spotify.cancion() or "")
         self.reubicar()
         self.show()
         self.raise_()
         self.fuera = 0
+        self.boton_antes = mouse_presionado()
         self.vigia.start()
+        self.pedir_datos()     # el estado llega despues, sin trabar
+
+    def pedir_datos(self, espera=0.0):
+        def tarea():
+            if espera:
+                time.sleep(espera)
+            self.datos.emit(spotify.estado(), spotify.cancion())
+        en_fondo(tarea)
+
+    def _poner_datos(self, estado, cancion):
+        if estado:
+            self.estado = estado
+        self.setToolTip(cancion or "")
+        self.update()
 
     def cerrar(self):
         self.vigia.stop()
@@ -260,12 +295,17 @@ class Burbuja(QWidget):
 
     def _vigilar(self):
         pos = QCursor.pos()
-        if self.geometry().contains(pos) or self.mascota.geometry().contains(pos):
-            self.fuera = 0
-        else:
-            self.fuera += 1
-            if self.fuera >= 8:   # 4 segundos lejos del menu
-                self.mascota.cerrar_menu()
+        dentro = self.geometry().contains(pos) or self.mascota.geometry().contains(pos)
+        # click en cualquier otro lado: se cierra
+        boton = mouse_presionado()
+        if boton and not self.boton_antes and not dentro:
+            self.mascota.cerrar_menu()
+            return
+        self.boton_antes = boton
+        # o si el mouse se queda lejos 4 segundos
+        self.fuera = 0 if dentro else self.fuera + 1
+        if self.fuera >= 80:
+            self.mascota.cerrar_menu()
 
     # --- mouse
     def _boton_en(self, pos):
@@ -296,17 +336,10 @@ class Burbuja(QWidget):
         self.update()
         if b is None or b != self._boton_en(e.position().toPoint()):
             return
-        [spotify.anterior, spotify.play_pausa, spotify.siguiente][b]()
+        en_fondo([spotify.anterior, spotify.play_pausa, spotify.siguiente][b])
         if b == 1 and self.estado:
             self.estado = "paused" if self.estado == "playing" else "playing"
-        QTimer.singleShot(500, self._refrescar)
-
-    def _refrescar(self):
-        nuevo = spotify.estado()
-        if nuevo:
-            self.estado = nuevo
-        self.setToolTip(spotify.cancion() or "")
-        self.update()
+        self.pedir_datos(espera=0.4)
 
 
 class Mascota(QWidget):
@@ -342,8 +375,8 @@ class Mascota(QWidget):
         self.parpadeo = 0
         self.arrastre_inicio = None
         self.salto = 0
-        self.click_pendiente = QTimer(self, singleShot=True, timeout=self.alternar_menu,
-                                      interval=QApplication.styleHints().mouseDoubleClickInterval())
+        self.ultimo_toque = 0.0
+        self.menu_antes = False
 
         self.burbuja = Burbuja(self)
         self.timer = QTimer(self, interval=1000 // FPS, timeout=self._tick)
@@ -487,11 +520,25 @@ class Mascota(QWidget):
         else:
             self.abrir_menu()
 
+    def toque(self):
+        """Un toque (click o F9) abre/cierra el menu al instante.
+        Dos toques rapidos: el menu regresa como estaba y cambia la cancion."""
+        ahora = time.monotonic()
+        if ahora - self.ultimo_toque < DOBLE:
+            self.ultimo_toque = 0.0
+            if self.menu_antes != (self.modo == "menu"):
+                self.alternar_menu()
+            self.siguiente_cancion()
+        else:
+            self.ultimo_toque = ahora
+            self.menu_antes = self.modo == "menu"
+            self.alternar_menu()
+
     def siguiente_cancion(self):
-        spotify.siguiente()
+        en_fondo(spotify.siguiente)
         self.salto = 12
         if self.burbuja.isVisible():
-            QTimer.singleShot(500, self.burbuja._refrescar)
+            self.burbuja.pedir_datos(espera=0.4)
 
     # ---------------------------------------------------------- atajo de teclado (Windows)
     def registrar_atajo(self):
@@ -511,8 +558,8 @@ class Mascota(QWidget):
             if nombre == b"windows_generic_MSG":
                 msg = ctypes.wintypes.MSG.from_address(int(mensaje))
                 if msg.message == 0x0312 and msg.wParam == 1:   # WM_HOTKEY
-                    self.alternar_menu()
-                    self.burbuja.fuera = -8   # da mas tiempo si se abrio con teclado
+                    self.toque()
+                    self.burbuja.fuera = -80   # da mas tiempo si se abrio con teclado
                     return True, 0
         return super().nativeEvent(tipo, mensaje)
 
@@ -535,8 +582,7 @@ class Mascota(QWidget):
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.LeftButton:
-            self.click_pendiente.stop()      # no abrir el menu: es doble click
-            self.siguiente_cancion()
+            self.toque()                     # el segundo click del doble
 
     def mouseReleaseEvent(self, e):
         if e.button() != Qt.LeftButton or not self.arrastre_inicio:
@@ -554,7 +600,7 @@ class Mascota(QWidget):
             self._proyectar()
             self._actualizar_ventana()
         else:
-            self.click_pendiente.start()     # espera por si es doble click
+            self.toque()
 
     def contextMenuEvent(self, e):
         menu = QMenu()

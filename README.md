@@ -14,11 +14,13 @@ Necesitas Python 3.11 o mas nuevo (python.org, marca "Add python to PATH").
 - `crear_exe.bat`: crea `dist\DJMonkey.exe` para usarlo sin Python.
 
 ## Uso
-- **Click**: abre/cierra el menu de Spotify. Pasa el mouse sobre el globito para ver la cancion.
-- **Doble click**: siguiente cancion (el mono da un saltito).
-- **F9**: abre/cierra el menu desde cualquier lado (solo Windows; se cambia con `ATAJO_F` en `main.py`).
+- **Click** o **F9**: abre/cierra el menu de Spotify. Pasa el mouse sobre el globito para ver la cancion.
+- **Doble click** o **F9 dos veces rapido**: siguiente cancion (el mono da un saltito).
+- **Click en cualquier otro lado**: cierra el menu.
 - **Arrastrar**: lo mueves y se pega al borde mas cercano.
 - **Click derecho**: Quedarse quieto / Iniciar con Windows / Salir.
+
+F9 y cerrar con click afuera son solo de Windows. La tecla se cambia con `ATAJO_F` en `main.py`.
 
 ## Como controla Spotify
 No necesita login ni API. En Windows usa los controles de medios del sistema
