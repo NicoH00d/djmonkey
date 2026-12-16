@@ -375,6 +375,7 @@ class Mascota(QWidget):
         self.parpadeo = 0
         self.arrastre_inicio = None
         self.salto = 0
+        self.pos_arrastre = QPoint()
         self.ultimo_toque = 0.0
         self.menu_antes = False
 
@@ -393,8 +394,8 @@ class Mascota(QWidget):
         return g.left(), g.top(), g.left() + g.width(), g.top() + g.height()
 
     def _pose(self, borde=None):
-        if self.modo == "arrastre":
-            return "colgar"                  # lo cargas de las manos
+        if self.modo == "arrastre":          # lo agarraste: se asusta
+            return "asustado" if "asustado" in self.cuadros else "colgar"
         borde = self.borde if borde is None else borde
         if borde == self.ABAJO:
             return "caminar"
@@ -442,6 +443,8 @@ class Mascota(QWidget):
 
     def _cuadro_actual(self):
         pose = self._pose()
+        if self.modo == "arrastre":
+            return self._sprite(pose, (self.t // 4) % len(self.cuadros[pose]))
         if self.modo == "caminar":
             lento = 8 if pose == "caminar" else 10
             return self._sprite(pose, (self.t // lento) % len(self.cuadros[pose]))
@@ -453,7 +456,11 @@ class Mascota(QWidget):
         pm = self._cuadro_actual()
         if self.size() != pm.size():
             self.resize(pm.size())
-        if self.modo != "arrastre":
+        if self.modo == "arrastre":
+            # tiembla del susto
+            tx, ty = (random.randint(-1, 1), random.randint(-1, 1)) if self.t % 2 else (0, 0)
+            self.move(self.pos_arrastre + QPoint(tx, ty))
+        else:
             # saltito (al cambiar de cancion): se aleja un poco del borde
             alto = math.sin(math.pi * self.salto / 12) * 9 if self.salto else 0
             sx, sy = {self.ABAJO: (0, -1), self.ARRIBA: (0, 1),
@@ -576,9 +583,9 @@ class Mascota(QWidget):
         if self.modo != "arrastre" and delta.manhattanLength() > 5:
             self.burbuja.cerrar()
             self.modo = "arrastre"
-            self._actualizar_ventana()
         if self.modo == "arrastre":
-            self.move(pos0 + delta)
+            self.pos_arrastre = pos0 + delta
+            self._actualizar_ventana()
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.LeftButton:

@@ -7,6 +7,7 @@ Poses (cada una con los cuadros de animacion que quieras):
 - caminar: pies en la ultima fila (borde de abajo).
 - trepar:  manos y pies tocando la columna de la derecha (paredes).
 - colgar:  manos en la primera fila (techo).
+- asustado: cuando lo arrastras (opcional; si no hay, usa colgar).
 El parpadeo se genera solo cambiando los ojos ('e') por piel ('b').
 
 Para agregar otra mascota, copia el bloque de "mono" y cambia filas y paleta.
@@ -151,6 +152,45 @@ _MONO_COLGAR4 = [
     "...aa.........",
 ]
 
+# Asustado cuando lo agarras: ojos y boca abiertos, cola parada y un '!'.
+_MONO_SUSTO1 = [
+    "dd.........bb.rr",
+    ".d.........c..rr",
+    "..d.......c...rr",
+    "..d.aaaaaac...rr",
+    "...aaabbbba.....",
+    "...aabebbbe...rr",
+    "..bbabebbbe.....",
+    "..bbabbbbbbb....",
+    ".a.aaabbbeb.....",
+    ".a..aacccc......",
+    "..a.aacbcc......",
+    "..a.aacccc......",
+    "...aaaccc.......",
+    ".....d.c........",
+    "....d...c.......",
+    "...dd....bb.....",
+]
+
+_MONO_SUSTO2 = [
+    "...dd....bb...rr",
+    "....d....c....rr",
+    "....d...c.....rr",
+    "....daaaca....rr",
+    "...aaabbbba.....",
+    "...aabebbbe...rr",
+    "..bbabebbbe.....",
+    "..bbabbbbbbb....",
+    "a..aaabbbeb.....",
+    ".a..aacccc......",
+    ".a..aacbcc......",
+    "..a.aacccc......",
+    "...aaaccc.......",
+    "......dcc.......",
+    "......d..c......",
+    ".....dd...bb....",
+]
+
 
 def _paso(filas):
     """Segundo cuadro de caminata: el cuerpo baja un pixel y la cola se mueve."""
@@ -174,11 +214,13 @@ MASCOTAS = {
             "c": "#884a1b",  # cafe medio
             "d": "#5f200e",  # cafe oscuro
             "e": "#201b18",  # ojos
+            "r": "#e8463a",  # signo de susto
         },
         "poses": {
             "caminar": [_MONO_BASE, _paso(_MONO_BASE)],
             "trepar": [_MONO_TREPAR1, _MONO_TREPAR2],
             "colgar": [_MONO_COLGAR1, _MONO_COLGAR2, _MONO_COLGAR3, _MONO_COLGAR4],
+            "asustado": [_MONO_SUSTO1, _MONO_SUSTO2],
         },
     },
 }
