@@ -63,13 +63,14 @@ class Atajos:
 
 # ---------------------------------------------------------------- ventana
 ESTILO = """
+* { font-family: '%s'; }
 QDialog { background: #1b1b1b; }
-QLabel, QCheckBox { color: white; font-size: 15px; }
-QLabel#titulo { font-size: 22px; font-weight: bold; }
-QLabel#aviso { color: #ff8a7a; font-size: 13px; }
-QLabel#nota { color: #9a9a9a; font-size: 12px; }
+QLabel, QCheckBox { color: white; font-size: 20px; }
+QLabel#titulo { font-size: 32px; }
+QLabel#aviso { color: #ff8a7a; font-size: 17px; }
+QLabel#nota { color: #9a9a9a; font-size: 16px; }
 QPushButton { color: white; background: #111; border: 2px solid white; border-radius: 9px;
-              padding: 5px 12px; font-size: 14px; font-weight: bold; }
+              padding: 4px 12px; font-size: 19px; }
 QPushButton:hover { color: #d8a067; border-color: #d8a067; }
 QPushButton#tecla { min-width: 120px; }
 QPushButton#tecla:checked { color: #1b1b1b; background: #d8a067; border-color: #d8a067; }
@@ -120,10 +121,10 @@ class BotonTecla(QPushButton):
 
 
 class VentanaTeclas(QDialog):
-    def __init__(self, atajos):
+    def __init__(self, atajos, letra="Comic Sans MS"):
         super().__init__(None, Qt.WindowStaysOnTopHint)
         self.setWindowTitle("DJ Monkey - Key bindings")
-        self.setStyleSheet(ESTILO)
+        self.setStyleSheet(ESTILO % letra)    # misma letra de plumon que la notificacion
         self.atajos = {k: (dict(v) if v else None) for k, v in atajos.items()}
 
         titulo = QLabel("Key bindings")

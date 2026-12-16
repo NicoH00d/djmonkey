@@ -579,8 +579,9 @@ class Mascota(QWidget):
 
         self.burbuja = Burbuja(self)
         self.crear_bandeja(datos)
+        self.letra = cargar_letra_mano()
         self.notificacion = Notificacion(pixmap_de_filas(datos["poses"]["caminar"][0], pal, ESCALA + 3),
-                                         cargar_letra_mano())
+                                         self.letra)
         self.timer = QTimer(self, interval=1000 // FPS, timeout=self._tick)
         self.timer.start()
         self._actualizar_ventana()
@@ -845,7 +846,7 @@ class Mascota(QWidget):
     def abrir_teclas(self):
         if hasattr(self, "atajos_win"):
             self.atajos_win.quitar()             # para que la ventana pueda "oir" las teclas
-        v = teclas.VentanaTeclas(self.config["atajos"])
+        v = teclas.VentanaTeclas(self.config["atajos"], self.letra)
         if v.exec():
             self.config["atajos"] = v.atajos
             config.guardar(self.config)
