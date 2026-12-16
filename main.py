@@ -10,10 +10,10 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap,
                            QPolygonF, QTransform)
-from PySide6.QtWidgets import QApplication, QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QToolTip, QWidget
 
 import spotify
 from mascotas import MASCOTA_DEFAULT, MASCOTAS
@@ -102,6 +102,7 @@ U = ESCALA / 3 * TAMANO_MENU         # el globo escala junto con la mascota
 CUERPO_W, CUERPO_H = 128 * U, 50 * U
 COLA_H = 13 * U                      # alto del piquito
 MARGEN = 6 * U                       # aire para el trazo
+EXTRA = 8 * U                        # espacio arriba/derecha para el circulito de ayuda
 TRAZO = 3.8 * U
 ICONO = 25 * U
 
@@ -194,10 +195,11 @@ class Burbuja(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_MacAlwaysShowToolWindow)
         self.setMouseTracking(True)
-        self.setFixedSize(int(CUERPO_W + 2 * MARGEN), int(CUERPO_H + COLA_H + 2 * MARGEN))
+        self.setFixedSize(int(CUERPO_W + 2 * MARGEN + EXTRA), int(CUERPO_H + COLA_H + 2 * MARGEN + EXTRA))
         self.cola_arriba = False
         self.cola_x = self.width() / 2
         self.hover = None
+        self.hover_ayuda = False
         self.presionado = None
         self.estado = None
         self.fuera = 0
@@ -209,7 +211,7 @@ class Burbuja(QWidget):
 
     # --- geometria
     def _cuerpo(self):
-        y = MARGEN + (COLA_H if self.cola_arriba else 0)
+        y = MARGEN + EXTRA + (COLA_H if self.cola_arriba else 0)
         return QRectF(MARGEN, y, CUERPO_W, CUERPO_H)
 
     def _centro_boton(self, i):
@@ -254,6 +256,7 @@ class Burbuja(QWidget):
             p.translate(-c.center())
             p.drawText(c, Qt.AlignCenter, self._texto())
             p.restore()
+            self._pintar_ayuda(p)
             p.end()
             return
 
@@ -267,7 +270,44 @@ class Burbuja(QWidget):
             p.setPen(QPen(color, 2.6 * U, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             p.setBrush(color)
             p.drawPath(icono)
+        self._pintar_ayuda(p)
         p.end()
+
+    # --- signo de ayuda
+    def _rect_ayuda(self):
+        """Circulito de ayuda montado en la esquina de arriba a la derecha del globo."""
+        c = self._cuerpo()
+        r = 7.5 * U
+        centro = QPointF(c.right() - 2 * U, c.top() + 1 * U)
+        return QRectF(centro.x() - r, centro.y() - r, 2 * r, 2 * r)
+
+    def _pintar_ayuda(self, p):
+        r = self._rect_ayuda()
+        circulo = QPainterPath()
+        circulo.addEllipse(r)
+        p.setPen(QPen(BLANCO, 2.6 * U, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(NEGRO)
+        p.drawPath(_a_mano(circulo, semilla=3, amp=0.5 * U, paso=2.0))
+        f = QFont()
+        f.setFamilies(["Segoe Print", "Comic Sans MS", "Chalkboard SE", "Comic Neue", "Sans Serif"])
+        f.setBold(True)
+        f.setPixelSize(int(11 * U))
+        p.setFont(f)
+        p.setPen(RESALTE if self.hover_ayuda else BLANCO)
+        p.save()
+        p.translate(r.center())
+        p.rotate(10)                          # chueco, como dibujado
+        p.translate(-r.center())
+        p.drawText(r, Qt.AlignCenter, "?")
+        p.restore()
+
+    @staticmethod
+    def texto_ayuda():
+        if sys.platform.startswith("win"):
+            siguiente = f"F{ATAJO_F} twice (or double click) for next song"
+        else:
+            siguiente = "Double click the monkey for next song"
+        return f"{siguiente}\nRight click for options"
 
     # --- mostrar junto a la mascota
     def abrir(self):
@@ -325,7 +365,7 @@ class Burbuja(QWidget):
         w, h = self.width(), self.height()
         cx = m.center().x()
         self.cola_arriba = m.top() - h < pantalla.top()
-        y = m.bottom() - int(MARGEN) + 2 if self.cola_arriba else m.top() - h + int(MARGEN) - 2
+        y = m.bottom() - int(MARGEN + EXTRA) + 2 if self.cola_arriba else m.top() - h + int(MARGEN) - 2
         x = max(pantalla.left(), min(pantalla.right() - w, cx - w // 2))
         self.cola_x = cx - x
         self.move(x, y)
@@ -354,8 +394,25 @@ class Burbuja(QWidget):
                 return i
         return None
 
+    def event(self, e):
+        # sobre el "?" no se muestra la cancion: ahi va la ayuda
+        if e.type() == QEvent.ToolTip and self.hover_ayuda:
+            return True
+        return super().event(e)
+
     def mouseMoveEvent(self, e):
-        b = self._boton_en(e.position().toPoint())
+        pos = e.position().toPoint()
+        ayuda = self._rect_ayuda().adjusted(-2 * U, -2 * U, 2 * U, 2 * U).contains(QPointF(pos))
+        if ayuda != self.hover_ayuda:
+            self.hover_ayuda = ayuda
+            if ayuda:
+                r = self._rect_ayuda()
+                QToolTip.showText(self.mapToGlobal(QPoint(int(r.left()), int(r.bottom() + 4 * U))),
+                                  self.texto_ayuda(), self)
+            else:
+                QToolTip.hideText()
+            self.update()
+        b = None if ayuda else self._boton_en(pos)
         if b != self.hover:
             self.hover = b
             self.setCursor(Qt.PointingHandCursor if b is not None else Qt.ArrowCursor)
@@ -363,10 +420,16 @@ class Burbuja(QWidget):
 
     def leaveEvent(self, _):
         self.hover = None
+        if self.hover_ayuda:
+            self.hover_ayuda = False
+            QToolTip.hideText()
         self.update()
 
+    def contextMenuEvent(self, e):
+        self.mascota.contextMenuEvent(e)      # click derecho en el globo: mismas opciones
+
     def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
+        if e.button() == Qt.LeftButton and not self.hover_ayuda:
             self.presionado = self._boton_en(e.position().toPoint())
             self.update()
 
@@ -820,6 +883,10 @@ def main():
         return
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
+    # globitos de texto (cancion y ayuda) con el mismo estilo del menu
+    app.setStyleSheet("QToolTip { color: white; background-color: #111111; border: 2px solid white;"
+                      " border-radius: 7px; padding: 4px 6px; font-weight: bold;"
+                      " font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE'; }")
     clave = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in MASCOTAS else MASCOTA_DEFAULT
     mascota = Mascota(clave)
     mascota.show()
