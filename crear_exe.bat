@@ -1,7 +1,18 @@
 @echo off
 cd /d "%~dp0"
 python -m pip install -r requirements.txt pyinstaller
-pyinstaller --noconsole --onefile --name DJMonkey --icon icono.ico --collect-submodules winrt main.py
+if errorlevel 1 goto error
+rem "python -m" funciona aunque la carpeta Scripts de Python no este en el PATH
+python -m PyInstaller --noconfirm --noconsole --onefile --name DJMonkey --icon icono.ico --collect-submodules winrt main.py
+if errorlevel 1 goto error
 echo.
-echo Done: dist\DJMonkey.exe
+echo Done: %~dp0dist\DJMonkey.exe
+explorer "%~dp0dist"
 pause
+exit /b 0
+
+:error
+echo.
+echo Something went wrong, the .exe was NOT created. Check the messages above.
+pause
+exit /b 1
