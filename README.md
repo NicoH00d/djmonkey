@@ -1,7 +1,6 @@
 # djmonkey
 
-A tiny pixel art monkey that roams the edges of your screen: it walks along the bottom,
-climbs the walls and hangs from the ceiling.
+A tiny monkey that roams the edges of your screen and gives you spotify shortcuts
 
 ![preview](preview.png)
 
