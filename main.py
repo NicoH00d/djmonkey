@@ -574,13 +574,14 @@ class Mascota(QWidget):
         self.menu_antes = False
         self.config = config.cargar()
         self.info_vista = "?"                    # ultima cancion vista ("?" = aun no se sabe)
-        self.revisor = QTimer(self, interval=2000, timeout=self._revisar_cancion)
+        self.revisor = QTimer(self, interval=700, timeout=self._revisar_cancion)
+        self.buscando = False                    # para no encimar revisiones
         self.info_lista.connect(self._info_lista)
 
         self.burbuja = Burbuja(self)
         self.crear_bandeja(datos)
         self.letra = cargar_letra_mano()
-        self.notificacion = Notificacion(pixmap_de_filas(datos["poses"]["caminar"][0], pal, ESCALA + 3),
+        self.notificacion = Notificacion(pixmap_de_filas(datos["poses"]["caminar"][0], pal, 2),
                                          self.letra)
         self.timer = QTimer(self, interval=1000 // FPS, timeout=self._tick)
         self.timer.start()
@@ -789,7 +790,7 @@ class Mascota(QWidget):
         if self.burbuja.isVisible():
             self.burbuja.pedir_datos(espera=0.4)
         if self.oculto:
-            self.buscar_cancion(espera=0.8)      # para que la notificacion salga rapido
+            self.buscar_cancion(espera=0.3)      # para que la notificacion salga rapido
 
     # ---------------------------------------------------------- teclas globales (Windows)
     def registrar_atajos(self):
@@ -841,7 +842,7 @@ class Mascota(QWidget):
         if self.burbuja.isVisible():
             self.burbuja.pedir_datos(espera=0.4)
         if self.oculto:
-            self.buscar_cancion(espera=0.8)
+            self.buscar_cancion(espera=0.3)
 
     def abrir_teclas(self):
         if hasattr(self, "atajos_win"):
@@ -870,14 +871,16 @@ class Mascota(QWidget):
         def tarea():
             if espera:
                 time.sleep(espera)
-            self.info_lista.emit(spotify.info() if spotify.abierto() else None)
+            self.info_lista.emit(spotify.info())   # None si Spotify esta cerrado
         en_fondo(tarea)
 
     def _revisar_cancion(self):
-        if self.oculto and self.config["notificaciones"]:
+        if self.oculto and self.config["notificaciones"] and not self.buscando:
+            self.buscando = True
             self.buscar_cancion()
 
     def _info_lista(self, info):
+        self.buscando = False
         anterior, self.info_vista = self.info_vista, info
         if anterior == "?" or not info or info == anterior:
             return                               # primera vez o sin cambio: no avisa

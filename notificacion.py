@@ -7,10 +7,10 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 FONDO = QColor("#1b1b1b")
 BLANCO = QColor("#ffffff")
-PAD = 16              # aire alrededor
-GAP = 18              # entre el mono y el texto
-TEXTO_MAX = 330       # ancho maximo del texto (si no cabe, se corta con ...)
-DURACION = 4500       # ms que se queda en pantalla
+PAD = 7               # aire alrededor
+GAP = 8               # entre el mono y el texto
+TEXTO_MAX = 170       # ancho maximo del texto (si no cabe, se corta con ...)
+DURACION = 4000       # ms que se queda en pantalla
 
 
 class Notificacion(QWidget):
@@ -23,9 +23,9 @@ class Notificacion(QWidget):
         self.setCursor(Qt.PointingHandCursor)
         self.sprite = sprite
         self.f_titulo = QFont(familia)
-        self.f_titulo.setPixelSize(38)
+        self.f_titulo.setPixelSize(17)
         self.f_artista = QFont(familia)
-        self.f_artista.setPixelSize(24)
+        self.f_artista.setPixelSize(12)
         self.titulo = self.artista = ""
         self.anim = None
         self.espera = QTimer(self, singleShot=True, interval=DURACION, timeout=self.ocultar)
@@ -40,18 +40,18 @@ class Notificacion(QWidget):
         p.setFont(fuente)
         for letra in texto:
             p.save()
-            p.translate(x, y_base + rnd.uniform(-1.6, 1.6))
+            p.translate(x, y_base + rnd.uniform(-0.8, 0.8))
             p.rotate(rnd.uniform(-4, 4))
             p.drawText(0, 0, letra)
             p.restore()
-            x += fm.horizontalAdvance(letra) + rnd.uniform(-0.4, 0.8)
+            x += fm.horizontalAdvance(letra) + rnd.uniform(-0.2, 0.4)
 
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
         p.setBrush(FONDO)
-        p.drawRoundedRect(self.rect(), 12, 12)
+        p.drawRoundedRect(self.rect(), 7, 7)
         sy = (self.height() - self.sprite.height()) // 2
         p.drawPixmap(PAD, sy, self.sprite)
         x = PAD + self.sprite.width() + GAP
@@ -61,7 +61,7 @@ class Notificacion(QWidget):
         p.setPen(BLANCO)
         self._escribir(p, self.titulo, self.f_titulo, x, y + ft.ascent())
         if self.artista:
-            self._escribir(p, self.artista, self.f_artista, x + 6, y + ft.height() + fa.ascent())
+            self._escribir(p, self.artista, self.f_artista, x + 3, y + ft.height() + fa.ascent())
         p.end()
 
     # --- mostrar / ocultar
@@ -69,21 +69,21 @@ class Notificacion(QWidget):
         self.titulo = self._cortar(titulo, self.f_titulo)
         self.artista = self._cortar(artista, self.f_artista)
         ft, fa = QFontMetrics(self.f_titulo), QFontMetrics(self.f_artista)
-        ancho_txt = max(ft.horizontalAdvance(self.titulo), fa.horizontalAdvance(self.artista) + 6) + 10
+        ancho_txt = max(ft.horizontalAdvance(self.titulo), fa.horizontalAdvance(self.artista) + 3) + 6
         alto = max(self.sprite.height(), ft.height() + (fa.height() if artista else 0)) + 2 * PAD
         self.setFixedSize(PAD + self.sprite.width() + GAP + ancho_txt + PAD, alto)
-        destino = QPoint(pantalla.right() - self.width() - 16, pantalla.top() + 16)
+        destino = QPoint(pantalla.right() - self.width() - 12, pantalla.top() + 12)
 
         self._parar()
-        self.move(destino + QPoint(40, 0))
+        self.move(destino + QPoint(20, 0))
         self.setWindowOpacity(0.0)
         self.show()
         self.raise_()
         self.update()
         entra = QParallelAnimationGroup(self)
-        for prop, a, b in ((b"windowOpacity", 0.0, 1.0), (b"pos", destino + QPoint(40, 0), destino)):
+        for prop, a, b in ((b"windowOpacity", 0.0, 1.0), (b"pos", destino + QPoint(20, 0), destino)):
             an = QPropertyAnimation(self, prop, self)
-            an.setDuration(260)
+            an.setDuration(160)
             an.setStartValue(a)
             an.setEndValue(b)
             an.setEasingCurve(QEasingCurve.OutCubic)
@@ -95,7 +95,7 @@ class Notificacion(QWidget):
     def ocultar(self):
         self._parar()
         sale = QPropertyAnimation(self, b"windowOpacity", self)
-        sale.setDuration(450)
+        sale.setDuration(350)
         sale.setStartValue(self.windowOpacity())
         sale.setEndValue(0.0)
         sale.finished.connect(self.hide)
@@ -118,12 +118,12 @@ def demo():
     import os
     from PySide6.QtGui import QFontDatabase
     import mascotas
-    from main import ESCALA, pixmap_de_filas
+    from main import pixmap_de_filas
     app = QApplication(sys.argv)
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fuentes", "GochiHand-Regular.ttf")
     fam = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(ruta))[0]
     d = mascotas.MASCOTAS["mono"]
-    n = Notificacion(pixmap_de_filas(d["poses"]["caminar"][0], d["paleta"], ESCALA + 2), fam)
+    n = Notificacion(pixmap_de_filas(d["poses"]["caminar"][0], d["paleta"], 2), fam)
     n.mostrar("Song Name", "Artist", app.primaryScreen().availableGeometry())
     QTimer.singleShot(6000, app.quit)
     app.exec()
