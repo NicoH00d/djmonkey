@@ -28,6 +28,7 @@ ESCALA = 3          # tamano de cada pixel del sprite en pantalla
 FPS = 30
 VELOCIDAD = 1.5     # pixeles de pantalla por cuadro
 PROB_TREPAR = 0.6   # al llegar a una esquina: trepar o darse la vuelta
+PROB_ANIMACION = 0.0012   # por cuadro caminando en el piso: bailar o cabecear (~cada 30 s)
 DOBLE = 0.4         # segundos para contar como doble click / doble tecla
 
 # Spotify se controla en un hilo aparte para que la ventana nunca se trabe.
@@ -558,6 +559,7 @@ class Mascota(QWidget):
         self.cy = 0
         self.modo = "caminar"              # caminar | quieto | menu | arrastre
         self.accion_t = 0                  # cuadros que le quedan a la animacion de accion
+        self.animacion = None              # "baile" / "dj" mientras esta quieto en el piso
         self._proyectar()
 
         self.pausado = False
@@ -606,6 +608,8 @@ class Mascota(QWidget):
             accion = "accion" if base == "caminar" else "accion_" + base
             if accion in self.cuadros:
                 return accion
+        if self.animacion and self.modo == "quieto" and base == "caminar":
+            return self.animacion
         return base
 
     def _espejo(self):
@@ -652,6 +656,8 @@ class Mascota(QWidget):
             return self._sprite(pose, (self.t // 4) % len(self.cuadros[pose]))
         if self.accion_t:
             return self._sprite(pose, min(len(self.cuadros[pose]) - 1, self._accion_pasado() // 4))
+        if pose in ("baile", "dj"):
+            return self._sprite(pose, (self.t // 9) % len(self.cuadros[pose]))
         if self.modo == "caminar":
             lento = 8 if pose == "caminar" else 10
             return self._sprite(pose, (self.t // lento) % len(self.cuadros[pose]))
@@ -696,10 +702,18 @@ class Mascota(QWidget):
             self._caminar()
             if random.random() < 0.004:
                 self.modo, self.espera = "quieto", random.randint(FPS * 2, FPS * 6)
+                self.animacion = None
+            elif self.borde == self.ABAJO and random.random() < PROB_ANIMACION:
+                # se para a bailar o a cabecear como DJ un ratito
+                opciones = [a for a in ("baile", "dj") if a in self.cuadros]
+                if opciones:
+                    self.modo, self.espera = "quieto", random.randint(FPS * 4, FPS * 8)
+                    self.animacion = random.choice(opciones)
         elif self.modo == "quieto" and not self.pausado:
             self.espera -= 1
             if self.espera <= 0:
                 self.modo = "caminar"
+                self.animacion = None
                 if random.random() < 0.3:
                     self.dir *= -1
         self._actualizar_ventana()
@@ -727,6 +741,7 @@ class Mascota(QWidget):
     # ---------------------------------------------------------- menu
     def abrir_menu(self):
         self.modo = "menu"
+        self.animacion = None
         self._actualizar_ventana()
         self.burbuja.abrir()
 
@@ -917,6 +932,7 @@ class Mascota(QWidget):
         if self.modo != "arrastre" and delta.manhattanLength() > 5:
             self.burbuja.cerrar()
             self.modo = "arrastre"
+            self.animacion = None
         if self.modo == "arrastre":
             self.pos_arrastre = pos0 + delta
             self._actualizar_ventana()

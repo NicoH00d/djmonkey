@@ -8,6 +8,7 @@ Poses (cada una con los cuadros de animacion que quieras):
 - trepar:  manos y pies tocando la columna de la derecha (paredes).
 - colgar:  manos en la primera fila (techo).
 - asustado: cuando lo arrastras (opcional; si no hay, usa colgar).
+- baile, dj: animaciones al azar en el piso (opcionales).
 - accion, accion_trepar, accion_colgar: levanta la mano al hacer algo, abajo,
            en la pared y en el techo (opcionales). En "manos" va el pixel de la
            mano de donde sale la chispita.
@@ -246,6 +247,84 @@ _MONO_ACCION_TREPAR = [
     "..aa..........",
 ]
 
+# Baile (al azar, en el piso): manos arriba de un lado y la cadera al otro, alternando.
+_MONO_BAILE1 = [
+    ".dd.......bb......",
+    "..d........c......",
+    "..d.........c.....",
+    "...d...aaaaaac....",
+    "...d..aaabbbbac...",
+    "....d.aabbbbbb.c..",
+    "....dbbabebbbe.c..",
+    "....dbbabbbbbbbc..",
+    "....d.aaabbbbbbc..",
+    ".......aacc.......",
+    ".a.....acbc.......",
+    "..a....acbc.......",
+    "..aaa...aacc......",
+    ".....aa.aacc......",
+    "........ddcc......",
+    ".......dd..cc.....",
+    ".......dd..cc.....",
+    "......dd...cc.....",
+    ".....ddd...bbb....",
+]
+
+_MONO_BAILE2 = [
+    ".......dd.......bb",
+    ".......d.........c",
+    "......d..........c",
+    "......daaaaaa...c.",
+    ".....daaabbbba..c.",
+    "....d.aabbbbbb.c..",
+    "....dbbabebbbe.c..",
+    "....dbbabbbbbbbc..",
+    "....d.aaabbbbbbc..",
+    ".......aacc.......",
+    ".......acbc.......",
+    ".......acbc.......",
+    ".a....aacc........",
+    ".a..a.aacc........",
+    "..aa..ddcc........",
+    ".....dd..cc.......",
+    ".....dd..cc.......",
+    ".....dd...cc......",
+    "....ddd...bbb.....",
+]
+
+# DJ (al azar, en el piso): audifonos y cabeceando con los ojos cerrados.
+_MONO_DJ1 = [
+    ".........kkkkkk...",
+    "........kaabbbba..",
+    "........kabbbbbb..",
+    ".......kgabebbbe..",
+    ".......kkabbbbbbb.",
+    "........aaabbbbbb.",
+    "..................",
+    "..aa...aaccddd....",
+    "..a....aacccbdd...",
+    "..a...aaabccbdd...",
+    "..aaaaaabbcc.dd...",
+    "......aa.ddcc.dd..",
+    "......aa.dbccbdd..",
+]
+
+_MONO_DJ2 = [
+    "..................",
+    "..........kkkkkk..",
+    ".........kaabbbba.",
+    ".........kabbbbbb.",
+    "........kgabdbbbd.",
+    "........kkabbbbbbb",
+    ".........aaabbbbbb",
+    "..aa...aaccddd....",
+    "..a....aacccbdd...",
+    "..a...aaabccbdd...",
+    "..aaaaaabbcc.dd...",
+    "......aa.ddcc.dd..",
+    "......aa.dbccbdd..",
+]
+
 
 def _paso(filas):
     """Segundo cuadro de caminata: el cuerpo baja un pixel y la cola se mueve."""
@@ -269,6 +348,8 @@ MASCOTAS = {
             "c": "#884a1b",  # cafe medio
             "d": "#5f200e",  # cafe oscuro
             "e": "#201b18",  # ojos
+            "k": "#2a2a2a",  # audifonos
+            "g": "#6a6a6a",  # brillo de los audifonos
         },
         "poses": {
             "caminar": [_MONO_BASE, _paso(_MONO_BASE)],
@@ -278,6 +359,8 @@ MASCOTAS = {
             "accion": [_MONO_ACCION1, _MONO_ACCION2],
             "accion_trepar": [_MONO_ACCION_TREPAR],
             "accion_colgar": [_MONO_COLGAR4],          # mano de enfrente suelta
+            "baile": [_MONO_BAILE1, _MONO_BAILE2],
+            "dj": [_MONO_DJ1, _MONO_DJ2],
         },
         # icono para la bandeja de Windows (iconos ocultos): solo la cara
         "icono": [f[7:17] for f in _MONO_BASE[:6]],
