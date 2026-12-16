@@ -152,43 +152,43 @@ _MONO_COLGAR4 = [
     "...aa.........",
 ]
 
-# Asustado cuando lo agarras: ojos y boca abiertos, cola parada y un '!'.
+# Asustado cuando lo agarras: ojos y boca abiertos, y la cola parada.
 _MONO_SUSTO1 = [
-    "dd.........bb.rr",
-    ".d.........c..rr",
-    "..d.......c...rr",
-    "..d.aaaaaac...rr",
-    "...aaabbbba.....",
-    "...aabebbbe...rr",
-    "..bbabebbbe.....",
-    "..bbabbbbbbb....",
-    ".a.aaabbbeb.....",
-    ".a..aacccc......",
-    "..a.aacbcc......",
-    "..a.aacccc......",
-    "...aaaccc.......",
-    ".....d.c........",
-    "....d...c.......",
-    "...dd....bb.....",
+    "dd.........bb.",
+    ".d.........c..",
+    "..d.......c...",
+    "..d.aaaaaac...",
+    "...aaabbbba...",
+    "...aabebbbe...",
+    "..bbabebbbe...",
+    "..bbabbbbbbb..",
+    ".a.aaabbbeb...",
+    ".a..aacccc....",
+    "..a.aacbcc....",
+    "..a.aacccc....",
+    "...aaaccc.....",
+    ".....d.c......",
+    "....d...c.....",
+    "...dd....bb...",
 ]
 
 _MONO_SUSTO2 = [
-    "...dd....bb...rr",
-    "....d....c....rr",
-    "....d...c.....rr",
-    "....daaaca....rr",
-    "...aaabbbba.....",
-    "...aabebbbe...rr",
-    "..bbabebbbe.....",
-    "..bbabbbbbbb....",
-    "a..aaabbbeb.....",
-    ".a..aacccc......",
-    ".a..aacbcc......",
-    "..a.aacccc......",
-    "...aaaccc.......",
-    "......dcc.......",
-    "......d..c......",
-    ".....dd...bb....",
+    "...dd....bb...",
+    "....d....c....",
+    "....d...c.....",
+    "....daaaca....",
+    "...aaabbbba...",
+    "...aabebbbe...",
+    "..bbabebbbe...",
+    "..bbabbbbbbb..",
+    "a..aaabbbeb...",
+    ".a..aacccc....",
+    ".a..aacbcc....",
+    "..a.aacccc....",
+    "...aaaccc.....",
+    "......dcc.....",
+    "......d..c....",
+    ".....dd...bb..",
 ]
 
 
@@ -214,7 +214,6 @@ MASCOTAS = {
             "c": "#884a1b",  # cafe medio
             "d": "#5f200e",  # cafe oscuro
             "e": "#201b18",  # ojos
-            "r": "#e8463a",  # signo de susto
         },
         "poses": {
             "caminar": [_MONO_BASE, _paso(_MONO_BASE)],
