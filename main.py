@@ -535,6 +535,7 @@ class Chispa(QWidget):
 
 class Mascota(QWidget):
     info_lista = Signal(object)          # (titulo, artista) que llega del hilo de Spotify
+    musica_lista = Signal(bool)          # True si Spotify esta sonando (para bailar)
     ABAJO, DERECHA, ARRIBA, IZQUIERDA = range(4)
 
     def __init__(self, clave=MASCOTA_DEFAULT):
@@ -560,7 +561,8 @@ class Mascota(QWidget):
         self.cy = 0
         self.modo = "caminar"              # caminar | quieto | menu | arrastre
         self.accion_t = 0                  # cuadros que le quedan a la animacion de accion
-        self.animacion = None              # "baile" / "dj" mientras esta quieto en el piso
+        self.animacion = None              # "baile" / "dj" mientras esta quieto
+        self.revisando_musica = False
         self._proyectar()
 
         self.pausado = False
@@ -581,6 +583,7 @@ class Mascota(QWidget):
         self.buscando = False                    # para no encimar revisiones
         self.forzar_notificacion = False
         self.info_lista.connect(self._info_lista)
+        self.musica_lista.connect(self._musica_lista)
 
         self.burbuja = Burbuja(self)
         self.crear_bandeja(datos)
@@ -713,12 +716,10 @@ class Mascota(QWidget):
             if random.random() < 0.004:
                 self.modo, self.espera = "quieto", random.randint(FPS * 2, FPS * 6)
                 self.animacion = None
-            elif random.random() < PROB_ANIMACION:
-                # se para a bailar o a cabecear como DJ un ratito
-                opciones = [a for a in ("baile", "dj") if a in self.cuadros]
-                if opciones:
-                    self.modo, self.espera = "quieto", random.randint(FPS * 4, FPS * 8)
-                    self.animacion = random.choice(opciones)
+            elif random.random() < PROB_ANIMACION and not self.revisando_musica:
+                # le dan ganas de bailar: primero revisa (en otro hilo) si hay musica
+                self.revisando_musica = True
+                en_fondo(lambda: self.musica_lista.emit(spotify.estado() == "playing"))
         elif self.modo == "quieto" and not self.pausado:
             self.espera -= 1
             if self.espera <= 0:
@@ -924,6 +925,17 @@ class Mascota(QWidget):
             return                               # primera vez o sin cambio: no avisa
         if self.oculto and self.config["notificaciones"]:
             self.notificacion.mostrar(info[0], info[1], self.pantalla())
+
+    def _musica_lista(self, sonando):
+        """Solo baila o cabecea si hay musica sonando."""
+        self.revisando_musica = False
+        if not sonando or self.modo != "caminar" or self.oculto or self.pausado:
+            return
+        opciones = [a for a in ("baile", "dj") if a in self.cuadros]
+        if opciones:
+            self.modo, self.espera = "quieto", random.randint(FPS * 4, FPS * 8)
+            self.animacion = random.choice(opciones)
+            self._actualizar_ventana()
 
     def _alternar_notificaciones(self, si):
         self.config["notificaciones"] = si
