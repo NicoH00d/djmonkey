@@ -87,14 +87,14 @@ if sys.platform.startswith("win"):
     def estado():
         return _con_sesion(_leer_estado)
 
-    async def _leer_cancion(s):
+    async def _leer_info(s):
         p = await s.try_get_media_properties_async()
         if p and p.title:
-            return f"{p.title} - {p.artist}" if p.artist else p.title
+            return (p.title, p.artist or "")
         return None
 
-    def cancion():
-        return _con_sesion(_leer_cancion)
+    def info():
+        return _con_sesion(_leer_info)
 
 elif sys.platform == "darwin":
     _AS = {"next": "next track", "prev": "previous track", "playpause": "playpause"}
@@ -108,10 +108,14 @@ elif sys.platform == "darwin":
                   'if application "Spotify" is running then tell application "Spotify" to player state as string'])
         return s or None  # "playing" / "paused"
 
-    def cancion():
-        return _run(["osascript", "-e",
-                     'if application "Spotify" is running then tell application "Spotify" '
-                     'to (name of current track) & " - " & (artist of current track)']) or None
+    def info():
+        s = _run(["osascript", "-e",
+                  'if application "Spotify" is running then tell application "Spotify" '
+                  'to (name of current track) & linefeed & (artist of current track)'])
+        if not s:
+            return None
+        titulo, _, artista = s.partition("\n")
+        return (titulo, artista)
 
 else:
     _MPRIS = {"next": "Next", "prev": "Previous", "playpause": "PlayPause"}
@@ -139,12 +143,22 @@ else:
         return None
 
 
-if "cancion" not in globals():
-    def cancion():
+if "info" not in globals():
+    def info():
         if shutil.which("playerctl"):
-            return _run(["playerctl", "-p", "spotify", "metadata", "--format",
-                         "{{title}} - {{artist}}"]) or None
+            s = _run(["playerctl", "-p", "spotify", "metadata", "--format", "{{title}}\n{{artist}}"])
+            if s:
+                titulo, _, artista = s.partition("\n")
+                return (titulo, artista)
         return None
+
+
+def cancion():
+    """'Cancion - Artista' o None."""
+    i = info()
+    if not i:
+        return None
+    return f"{i[0]} - {i[1]}" if i[1] else i[0]
 
 
 def anterior():

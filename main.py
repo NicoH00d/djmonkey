@@ -11,18 +11,23 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPen, QPixmap,
+from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontDatabase, QFontMetrics, QIcon, QPainter, QPainterPath, QPen, QPixmap,
                            QPolygonF, QTransform)
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
 
+import config
 import spotify
+import teclas
 from mascotas import MASCOTA_DEFAULT, MASCOTAS
+from notificacion import Notificacion
+
+# carpeta del programa (dentro del .exe, PyInstaller la descomprime en _MEIPASS)
+BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 
 ESCALA = 3          # tamano de cada pixel del sprite en pantalla
 FPS = 30
 VELOCIDAD = 1.5     # pixeles de pantalla por cuadro
 PROB_TREPAR = 0.6   # al llegar a una esquina: trepar o darse la vuelta
-ATAJO_F = 9         # F9: una vez abre/cierra el menu, dos veces rapido cambia la cancion (Windows)
 DOBLE = 0.4         # segundos para contar como doble click / doble tecla
 
 # Spotify se controla en un hilo aparte para que la ventana nunca se trabe.
@@ -315,10 +320,10 @@ class Burbuja(QWidget):
         # Qt mueve el globito un poco abajo/derecha del punto: se compensa
         return arriba - QPoint(2, 21 if sys.platform.startswith("win") else 16)
 
-    @staticmethod
-    def texto_ayuda():
-        if sys.platform.startswith("win"):
-            siguiente = f"F{ATAJO_F} twice (or double click) for next song"
+    def texto_ayuda(self):
+        sig = self.mascota.config["atajos"].get("next")
+        if sys.platform.startswith("win") and sig:
+            siguiente = f"{teclas.texto(sig)} (or double click) for next song"
         else:
             siguiente = "Double click the monkey for next song"
         return f"{siguiente}\nRight click for options"
@@ -527,6 +532,7 @@ class Chispa(QWidget):
 
 
 class Mascota(QWidget):
+    info_lista = Signal(object)          # (titulo, artista) que llega del hilo de Spotify
     ABAJO, DERECHA, ARRIBA, IZQUIERDA = range(4)
 
     def __init__(self, clave=MASCOTA_DEFAULT):
@@ -564,10 +570,17 @@ class Mascota(QWidget):
         self.chispa = Chispa()
         self.pos_arrastre = QPoint()
         self.ultimo_toque = 0.0
+        self.ultima_tecla = None
         self.menu_antes = False
+        self.config = config.cargar()
+        self.info_vista = "?"                    # ultima cancion vista ("?" = aun no se sabe)
+        self.revisor = QTimer(self, interval=2000, timeout=self._revisar_cancion)
+        self.info_lista.connect(self._info_lista)
 
         self.burbuja = Burbuja(self)
         self.crear_bandeja(datos)
+        self.notificacion = Notificacion(pixmap_de_filas(datos["poses"]["caminar"][0], pal, ESCALA + 3),
+                                         cargar_letra_mano())
         self.timer = QTimer(self, interval=1000 // FPS, timeout=self._tick)
         self.timer.start()
         self._actualizar_ventana()
@@ -726,17 +739,12 @@ class Mascota(QWidget):
             self.abrir_menu()
 
     def toque(self):
-        """Un toque (click o F9) abre/cierra el menu al instante.
-        Dos toques rapidos: el menu regresa como estaba y cambia la cancion."""
+        """Click en el mono: abre/cierra el menu al instante.
+        Doble click: el menu regresa como estaba y cambia la cancion."""
         ahora = time.monotonic()
-        if self.oculto:                          # escondido: F9 doble igual cambia la cancion
-            if ahora - self.ultimo_toque < DOBLE:
-                self.ultimo_toque = 0.0
-                self.siguiente_cancion()
-            else:
-                self.ultimo_toque = ahora
-            return
-        if ahora - self.ultimo_toque < DOBLE:
+        doble = self.ultima_tecla == "mouse" and ahora - self.ultimo_toque < DOBLE
+        self.ultima_tecla = "mouse"
+        if doble:
             self.ultimo_toque = 0.0
             if self.menu_antes != (self.modo == "menu"):
                 self.alternar_menu()
@@ -779,17 +787,69 @@ class Mascota(QWidget):
         self.hacer_accion()
         if self.burbuja.isVisible():
             self.burbuja.pedir_datos(espera=0.4)
+        if self.oculto:
+            self.buscar_cancion(espera=0.8)      # para que la notificacion salga rapido
 
-    # ---------------------------------------------------------- atajo de teclado (Windows)
-    def registrar_atajo(self):
+    # ---------------------------------------------------------- teclas globales (Windows)
+    def registrar_atajos(self):
         if not sys.platform.startswith("win"):
             return
-        import ctypes
-        ok = ctypes.windll.user32.RegisterHotKey(int(self.winId()), 1, 0x4000, 0x6F + ATAJO_F)
-        if not ok:
-            print(f"Could not use F{ATAJO_F}: another app already has it. Change ATAJO_F in main.py.")
-        QApplication.instance().aboutToQuit.connect(
-            lambda: ctypes.windll.user32.UnregisterHotKey(int(self.winId()), 1))
+        if not hasattr(self, "atajos_win"):
+            self.atajos_win = teclas.Atajos(int(self.winId()))
+            QApplication.instance().aboutToQuit.connect(self.atajos_win.quitar)
+        # (vk, mods) -> {"simple": accion, "doble": accion}
+        self.mapa_teclas = {}
+        for accion, a in self.config["atajos"].items():
+            if a:
+                t = self.mapa_teclas.setdefault((a["vk"], a["mods"]), {"simple": None, "doble": None})
+                t["doble" if a.get("doble") else "simple"] = accion
+        fallaron = self.atajos_win.registrar(self.config["atajos"])
+        if fallaron and self.bandeja:
+            self.bandeja.showMessage("DJ Monkey", "Another app is already using: " + ", ".join(fallaron)
+                                     + ". Change it in Key bindings.")
+
+    def _presion(self, tecla):
+        """Llego una tecla global. Una vez = su accion; dos veces rapido = su accion x2."""
+        t = self.mapa_teclas.get(tecla)
+        if not t:
+            return
+        ahora = time.monotonic()
+        doble = self.ultima_tecla == tecla and ahora - self.ultimo_toque < DOBLE
+        if doble and t["doble"]:
+            self.ultimo_toque = 0.0
+            if t["simple"] == "menu" and self.menu_antes != (self.modo == "menu"):
+                self.alternar_menu()             # el primer toque abrio el menu: se regresa
+            self.ejecutar(t["doble"])
+            return
+        self.ultima_tecla, self.ultimo_toque = tecla, ahora
+        self.menu_antes = self.modo == "menu"
+        if t["simple"]:
+            self.ejecutar(t["simple"])
+
+    def ejecutar(self, accion):
+        if accion == "menu":
+            if not self.oculto:
+                self.alternar_menu()
+                self.burbuja.fuera = -80         # da mas tiempo si se abrio con teclado
+            return
+        if accion == "next":
+            self.siguiente_cancion()
+            return
+        en_fondo({"prev": spotify.anterior, "playpause": spotify.play_pausa}[accion])
+        self.hacer_accion()
+        if self.burbuja.isVisible():
+            self.burbuja.pedir_datos(espera=0.4)
+        if self.oculto:
+            self.buscar_cancion(espera=0.8)
+
+    def abrir_teclas(self):
+        if hasattr(self, "atajos_win"):
+            self.atajos_win.quitar()             # para que la ventana pueda "oir" las teclas
+        v = teclas.VentanaTeclas(self.config["atajos"])
+        if v.exec():
+            self.config["atajos"] = v.atajos
+            config.guardar(self.config)
+        self.registrar_atajos()
 
     def nativeEvent(self, tipo, mensaje):
         if sys.platform.startswith("win"):
@@ -797,11 +857,35 @@ class Mascota(QWidget):
             nombre = tipo.data() if hasattr(tipo, "data") else bytes(tipo)
             if nombre == b"windows_generic_MSG":
                 msg = ctypes.wintypes.MSG.from_address(int(mensaje))
-                if msg.message == 0x0312 and msg.wParam == 1:   # WM_HOTKEY
-                    self.toque()
-                    self.burbuja.fuera = -80   # da mas tiempo si se abrio con teclado
-                    return True, 0
+                if msg.message == 0x0312 and hasattr(self, "atajos_win"):   # WM_HOTKEY
+                    tecla = self.atajos_win.tecla(msg.wParam)
+                    if tecla:
+                        self._presion(tecla)
+                        return True, 0
         return super().nativeEvent(tipo, mensaje)
+
+    # ---------------------------------------------------------- notificacion de cancion (escondido)
+    def buscar_cancion(self, espera=0.0):
+        def tarea():
+            if espera:
+                time.sleep(espera)
+            self.info_lista.emit(spotify.info() if spotify.abierto() else None)
+        en_fondo(tarea)
+
+    def _revisar_cancion(self):
+        if self.oculto and self.config["notificaciones"]:
+            self.buscar_cancion()
+
+    def _info_lista(self, info):
+        anterior, self.info_vista = self.info_vista, info
+        if anterior == "?" or not info or info == anterior:
+            return                               # primera vez o sin cambio: no avisa
+        if self.oculto and self.config["notificaciones"]:
+            self.notificacion.mostrar(info[0], info[1], self.pantalla())
+
+    def _alternar_notificaciones(self, si):
+        self.config["notificaciones"] = si
+        config.guardar(self.config)
 
     # ---------------------------------------------------------- mouse
     def mousePressEvent(self, e):
@@ -859,7 +943,14 @@ class Mascota(QWidget):
         salir = QAction("Quit", menu)
         salir.triggered.connect(QApplication.quit)
         menu.addAction(quieto)
+        notif = QAction("Song notifications (when hidden)", menu, checkable=True)
+        notif.setChecked(self.config["notificaciones"])
+        notif.toggled.connect(self._alternar_notificaciones)
+        menu.addAction(notif)
         if sys.platform.startswith("win"):
+            atajos = QAction("Key bindings...", menu)
+            atajos.triggered.connect(self.abrir_teclas)
+            menu.addAction(atajos)
             inicio = QAction("Start with Windows", menu, checkable=True)
             inicio.setChecked(inicio_windows_activo())
             inicio.toggled.connect(poner_inicio_windows)
@@ -898,6 +989,8 @@ class Mascota(QWidget):
     def alternar_visible(self):
         if self.oculto:
             self.oculto = False
+            self.revisor.stop()
+            self.notificacion.ocultar()
             self.show()
             self.hacer_accion()                  # saluda con su chispita
         else:
@@ -905,6 +998,9 @@ class Mascota(QWidget):
             self.chispa.hide()
             self.oculto = True
             self.hide()
+            self.info_vista = "?"                # la cancion de ahorita no se avisa
+            self.buscar_cancion()
+            self.revisor.start()
 
     def _alternar_pausa(self):
         self.pausado = not self.pausado
@@ -913,6 +1009,14 @@ class Mascota(QWidget):
             self.espera = 1
         elif not self.pausado and self.modo == "quieto":
             self.modo = "caminar"
+
+
+# ---------------------------------------------------------------- letra a mano
+def cargar_letra_mano():
+    """Letra tipo plumon (Gochi Hand, licencia OFL) para la notificacion."""
+    ruta = os.path.join(BASE, "fuentes", "GochiHand-Regular.ttf")
+    familias = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(ruta))
+    return familias[0] if familias else "Comic Sans MS"
 
 
 # ---------------------------------------------------------------- una sola instancia
@@ -964,7 +1068,7 @@ def main():
     clave = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in MASCOTAS else MASCOTA_DEFAULT
     mascota = Mascota(clave)
     mascota.show()
-    mascota.registrar_atajo()
+    mascota.registrar_atajos()
     sys.exit(app.exec())
 
 

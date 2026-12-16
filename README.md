@@ -19,10 +19,14 @@ You need Python 3.11 or newer (python.org, check "Add python to PATH").
 - Every action (next, play/pause, etc.) makes the monkey raise its hand and throw a little spark.
 - If Spotify is closed, the bubble says "open Spotify" and opens it when clicked.
 - **Drag**: move it around; it sticks to the nearest edge (and gets scared while you hold it).
-- **Right click**: Hide monkey / Stay still / Start with Windows / Quit.
-- **Tray icon** (the hidden icons next to the clock): click it to hide/show the monkey, right click for the same options. While hidden, F9 twice still skips the song.
+- **Right click**: Hide monkey / Stay still / Song notifications / Key bindings / Start with Windows / Quit.
+- **Tray icon** (the hidden icons next to the clock): click it to hide/show the monkey, right click for the same options. While hidden, your keys still work.
+- **Song notifications**: while the monkey is hidden, a little card with the song name and artist pops up in the top right corner every time the song changes. Turn it on/off from the menu.
+- **Key bindings**: pick global keys for open menu, previous, play/pause and next (each one can be a single or a double press). Default: F9 opens the menu, F9 twice skips the song.
 
-F9 and click-outside-to-close are Windows only. Change the key with `ATAJO_F` in `main.py`.
+Global keys and click-outside-to-close are Windows only. Settings are saved in `%APPDATA%\DJMonkey\config.json`.
+
+The handwriting font is [Gochi Hand](https://fonts.google.com/specimen/Gochi+Hand) (SIL Open Font License, see `fuentes/OFL.txt`).
 
 ## How it controls Spotify
 No login or API needed. On Windows it uses the system media controls
