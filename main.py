@@ -380,13 +380,75 @@ class Burbuja(QWidget):
             if not self.abriendo:
                 self.abriendo = True
                 en_fondo(spotify.abrir)
+                self.mascota.hacer_accion()
                 for s in (3, 3, 4):           # revisa varias veces mientras abre
                     self.pedir_datos(espera=s)
             return
         en_fondo([spotify.anterior, spotify.play_pausa, spotify.siguiente][b])
+        self.mascota.hacer_accion()
         if b == 1 and self.estado:
             self.estado = "paused" if self.estado == "playing" else "playing"
         self.pedir_datos(espera=0.4)
+
+
+# ---------------------------------------------------------------- chispita
+class Chispa(QWidget):
+    """Chispita pixel art que sale de la mano del mono cuando hace algo."""
+    LADO = 15                                   # en pixeles del sprite
+    CUADROS = 8
+
+    def __init__(self):
+        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
+                         | Qt.WindowTransparentForInput)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_MacAlwaysShowToolWindow)
+        self.setFixedSize(self.LADO * ESCALA, self.LADO * ESCALA)
+        self.k = 0
+        self.timer = QTimer(self, interval=55, timeout=self._avanzar)
+
+    def lanzar(self, centro):
+        self.k = 0
+        self.move(centro - QPoint(self.width() // 2, self.height() // 2))
+        self.show()
+        self.raise_()
+        self.timer.start()
+        self.update()
+
+    def _avanzar(self):
+        self.k += 1
+        if self.k >= self.CUADROS:
+            self.timer.stop()
+            self.hide()
+        self.update()
+
+    def paintEvent(self, _):
+        blanco, amarillo, naranja = QColor("#fffbe6"), QColor("#ffd23f"), QColor("#ff9f1c")
+        p = QPainter(self)
+        c, k, E = self.LADO // 2, self.k, ESCALA
+
+        def px(x, y, color):
+            p.fillRect(x * E, y * E, E, E, color)
+
+        brazo = [1, 2, 3, 3, 2, 1, 0, 0][k]       # cruz del centro
+        for i in range(1, brazo + 1):
+            color = naranja if i == brazo and brazo > 1 else amarillo
+            for dx, dy in ((i, 0), (-i, 0), (0, i), (0, -i)):
+                px(c + dx, c + dy, color)
+        if k in (2, 3):
+            for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+                px(c + dx, c + dy, amarillo)
+        if k <= 4:
+            px(c, c, blanco)
+        radio = [0, 0, 0, 4, 5, 6, 6, 7][k]       # puntitos que salen volando
+        if radio:
+            color = amarillo if k < 5 else naranja
+            d = round(radio * 0.7)
+            for dx, dy in ((radio, 0), (-radio, 0), (0, radio), (0, -radio), (d, d), (d, -d), (-d, d), (-d, -d)):
+                if k < 7 or (dx and dy):
+                    px(c + dx, c + dy, color)
+        p.end()
 
 
 class Mascota(QWidget):
@@ -414,6 +476,7 @@ class Mascota(QWidget):
         self.cx = g.left() + g.width() * random.uniform(0.2, 0.8)
         self.cy = 0
         self.modo = "caminar"              # caminar | quieto | menu | arrastre
+        self.accion_t = 0                  # cuadros que le quedan a la animacion de accion
         self._proyectar()
 
         self.pausado = False
@@ -421,7 +484,8 @@ class Mascota(QWidget):
         self.espera = 0
         self.parpadeo = 0
         self.arrastre_inicio = None
-        self.salto = 0
+        self.manos = datos.get("manos", {})
+        self.chispa = Chispa()
         self.pos_arrastre = QPoint()
         self.ultimo_toque = 0.0
         self.menu_antes = False
@@ -444,11 +508,12 @@ class Mascota(QWidget):
         if self.modo == "arrastre":          # lo agarraste: se asusta
             return "asustado" if "asustado" in self.cuadros else "colgar"
         borde = self.borde if borde is None else borde
-        if borde == self.ABAJO:
-            return "caminar"
-        if borde == self.ARRIBA:
-            return "colgar"
-        return "trepar"
+        base = {self.ABAJO: "caminar", self.ARRIBA: "colgar"}.get(borde, "trepar")
+        if self.accion_t:
+            accion = "accion" if base == "caminar" else "accion_" + base
+            if accion in self.cuadros:
+                return accion
+        return base
 
     def _espejo(self):
         """Los sprites miran a la derecha: se voltean segun el lado o la direccion."""
@@ -492,6 +557,8 @@ class Mascota(QWidget):
         pose = self._pose()
         if self.modo == "arrastre":
             return self._sprite(pose, (self.t // 4) % len(self.cuadros[pose]))
+        if self.accion_t:
+            return self._sprite(pose, min(len(self.cuadros[pose]) - 1, self._accion_pasado() // 4))
         if self.modo == "caminar":
             lento = 8 if pose == "caminar" else 10
             return self._sprite(pose, (self.t // lento) % len(self.cuadros[pose]))
@@ -508,24 +575,24 @@ class Mascota(QWidget):
             tx, ty = (random.randint(-1, 1), random.randint(-1, 1)) if self.t % 2 else (0, 0)
             self.move(self.pos_arrastre + QPoint(tx, ty))
         else:
-            # saltito (al cambiar de cancion): se aleja un poco del borde
-            alto = math.sin(math.pi * self.salto / 12) * 9 if self.salto else 0
-            sx, sy = {self.ABAJO: (0, -1), self.ARRIBA: (0, 1),
-                      self.DERECHA: (-1, 0), self.IZQUIERDA: (1, 0)}[self.borde]
-            self.move(int(self.cx - pm.width() / 2 + sx * alto), int(self.cy - pm.height() / 2 + sy * alto))
+            self._proyectar()                # por si la pose cambio de tamano
+            self.move(int(self.cx - pm.width() / 2), int(self.cy - pm.height() / 2))
         self.update()
 
     # ---------------------------------------------------------- animacion
     def _tick(self):
         self.t += 1
-        if self.salto:
-            self.salto -= 1
+        if self.accion_t:
+            self.accion_t -= 1
+            momento = 4 * (len(self.cuadros[self._pose()]) - 1)   # cuando la mano ya esta arriba
+            if self._accion_pasado() == max(1, momento):
+                self._lanzar_chispa()
         if self.parpadeo > 0:
             self.parpadeo -= 1
         elif random.random() < 0.01:
             self.parpadeo = 5
 
-        if self.modo == "caminar" and not self.pausado:
+        if self.modo == "caminar" and not self.pausado and not self.accion_t:
             self._caminar()
             if random.random() < 0.004:
                 self.modo, self.espera = "quieto", random.randint(FPS * 2, FPS * 6)
@@ -588,9 +655,37 @@ class Mascota(QWidget):
             self.menu_antes = self.modo == "menu"
             self.alternar_menu()
 
+    # ---------------------------------------------------------- accion
+    DURACION_ACCION = 22
+
+    def hacer_accion(self):
+        """Levanta la mano y saca una chispita (al cambiar cancion, play, etc.)."""
+        if self.modo == "arrastre":
+            return
+        self.accion_t = self.DURACION_ACCION
+        self._actualizar_ventana()
+
+    def _accion_pasado(self):
+        return self.DURACION_ACCION - self.accion_t
+
+    def _lanzar_chispa(self):
+        pose = self._pose()
+        pm = self._cuadro_actual()
+        mano = self.manos.get(pose)
+        if mano:
+            hx, hy = mano
+            x, y = (hx + 0.5) * ESCALA, (hy + 0.5) * ESCALA
+            if self._espejo():
+                x = pm.width() - x
+        else:
+            x, y = pm.width() / 2, 0
+        nx, ny = (0, 1) if self.borde == self.ARRIBA else (0, -1)
+        sep = 3 * ESCALA                     # un poco hacia arriba de la mano (abajo en el techo)
+        self.chispa.lanzar(self.pos() + QPoint(int(x + nx * sep), int(y + ny * sep)))
+
     def siguiente_cancion(self):
         en_fondo(spotify.siguiente)
-        self.salto = 12
+        self.hacer_accion()
         if self.burbuja.isVisible():
             self.burbuja.pedir_datos(espera=0.4)
 
