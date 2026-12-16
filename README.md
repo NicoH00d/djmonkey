@@ -10,7 +10,7 @@ Click it and a little speech bubble pops up with: previous | play/pause | next.
 You need Python 3.11 or newer (python.org, check "Add python to PATH").
 
 - `iniciar.bat`: installs what it needs and starts the monkey.
-- `crear_exe.bat`: builds `dist\DJMonkey.exe` so you can use it without Python.
+- `crear_exe.bat`: builds `dist\DJMonkey.exe` (with the monkey icon) so you can use it without Python.
 
 ## Usage
 - **Click** or **F9**: open/close the Spotify menu. Hover over the bubble to see the current song.
