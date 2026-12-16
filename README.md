@@ -22,7 +22,7 @@ You need Python 3.11 or newer (python.org, check "Add python to PATH").
 - **Right click**: Hide monkey / Stay still / Song notifications / Key bindings / Start with Windows / Quit.
 - **Tray icon** (the hidden icons next to the clock): click it to hide/show the monkey, right click for the same options. While hidden, your keys still work.
 - **Song notifications**: while the monkey is hidden, a little card with the song name and artist pops up in the top right corner every time the song changes. Turn it on/off from the menu.
-- **Key bindings**: pick global keys for open menu, previous, play/pause and next (each one can be a single or a double press). Default: F9 opens the menu, F9 twice skips the song.
+- **Key bindings**: pick global keys for open menu, previous, play/pause, next and "show song playing" (pops up the song card anytime). Each one can be a single or a double press. Default: F9 opens the menu, F9 twice skips the song.
 
 Global keys and click-outside-to-close are Windows only. Settings are saved in `%APPDATA%\DJMonkey\config.json`.
 

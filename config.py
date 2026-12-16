@@ -21,6 +21,7 @@ DEFAULT = {
         "prev": None,
         "playpause": None,
         "next": {"vk": F9, "mods": 0, "doble": True, "nombre": "F9"},
+        "song": None,                     # mostrar la notificacion con la cancion actual
     },
 }
 

@@ -576,6 +576,7 @@ class Mascota(QWidget):
         self.info_vista = "?"                    # ultima cancion vista ("?" = aun no se sabe)
         self.revisor = QTimer(self, interval=700, timeout=self._revisar_cancion)
         self.buscando = False                    # para no encimar revisiones
+        self.forzar_notificacion = False
         self.info_lista.connect(self._info_lista)
 
         self.burbuja = Burbuja(self)
@@ -837,6 +838,10 @@ class Mascota(QWidget):
         if accion == "next":
             self.siguiente_cancion()
             return
+        if accion == "song":
+            self.forzar_notificacion = True      # sale aunque la cancion no haya cambiado
+            self.buscar_cancion()
+            return
         en_fondo({"prev": spotify.anterior, "playpause": spotify.play_pausa}[accion])
         self.hacer_accion()
         if self.burbuja.isVisible():
@@ -881,6 +886,14 @@ class Mascota(QWidget):
 
     def _info_lista(self, info):
         self.buscando = False
+        if self.forzar_notificacion:
+            self.forzar_notificacion = False
+            if info:
+                self.notificacion.mostrar(info[0], info[1], self.pantalla())
+            else:
+                self.notificacion.mostrar("Nothing playing", "Spotify is closed", self.pantalla())
+            self.info_vista = info
+            return
         anterior, self.info_vista = self.info_vista, info
         if anterior == "?" or not info or info == anterior:
             return                               # primera vez o sin cambio: no avisa

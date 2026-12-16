@@ -9,7 +9,8 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QGridLayout, QHBoxLayout, QLa
 import config
 
 ACCIONES = [("menu", "Open menu"), ("prev", "Previous song"),
-            ("playpause", "Play / Pause"), ("next", "Next song")]
+            ("playpause", "Play / Pause"), ("next", "Next song"),
+            ("song", "Show song playing")]
 
 _MODS_QT = [(Qt.AltModifier, 0x1), (Qt.ControlModifier, 0x2), (Qt.ShiftModifier, 0x4), (Qt.MetaModifier, 0x8)]
 _SOLO_MODIFICADOR = {Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_Meta, Qt.Key_AltGr, Qt.Key_CapsLock}
