@@ -17,7 +17,7 @@ Necesitas Python 3.11 o mas nuevo (python.org, marca "Add python to PATH").
 - **Click** o **F9**: abre/cierra el menu de Spotify. Pasa el mouse sobre el globito para ver la cancion.
 - **Doble click** o **F9 dos veces rapido**: siguiente cancion (el mono da un saltito).
 - **Click en cualquier otro lado**: cierra el menu.
-- Si Spotify esta cerrado, el globo dice "abrir Spotify" y al picarle lo abre.
+- Si Spotify esta cerrado, el globo dice "open Spotify" y al picarle lo abre.
 - **Arrastrar**: lo mueves y se pega al borde mas cercano.
 - **Click derecho**: Quedarse quieto / Iniciar con Windows / Salir.
 

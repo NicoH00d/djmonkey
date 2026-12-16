@@ -312,7 +312,7 @@ class Burbuja(QWidget):
         return f
 
     def _texto(self):
-        return "abriendo..." if self.abriendo else "abrir Spotify"
+        return "opening..." if self.abriendo else "open Spotify"
 
     def cerrar(self):
         self.abriendo = False
