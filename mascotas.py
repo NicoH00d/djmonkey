@@ -8,6 +8,9 @@ Poses (cada una con los cuadros de animacion que quieras):
 - trepar:  manos y pies tocando la columna de la derecha (paredes).
 - colgar:  manos en la primera fila (techo).
 - asustado: cuando lo arrastras (opcional; si no hay, usa colgar).
+- accion, accion_trepar, accion_colgar: levanta la mano al hacer algo, abajo,
+           en la pared y en el techo (opcionales). En "manos" va el pixel de la
+           mano de donde sale la chispita.
 El parpadeo se genera solo cambiando los ojos ('e') por piel ('b').
 
 Para agregar otra mascota, copia el bloque de "mono" y cambia filas y paleta.
@@ -191,6 +194,58 @@ _MONO_SUSTO2 = [
     ".....dd...bb..",
 ]
 
+# Accion (cambiar cancion, play, etc.): levanta la mano y de ahi sale una chispita.
+_MONO_ACCION1 = [
+    ".........aaaaaa....",
+    "........aaabbbba...",
+    "........aabbbbbb...",
+    ".......bbabebbbe...",
+    ".......bbabbbbbbb..",
+    "........aaabbbbbb..",
+    "..aa...aaccddddddbb",
+    "..a....aacccb......",
+    "..a...aaabccb.dd...",
+    "..aaaaaabbcc.dd....",
+    "......aa.ddcc.dd...",
+    "......aa.dbccbdd...",
+]
+
+_MONO_ACCION2 = [
+    ".........aaaaaa..bb",
+    "........aaabbbba.bb",
+    "........aabbbbbb.d.",
+    ".......bbabebbbe.d.",
+    ".......bbabbbbbbbd.",
+    "........aaabbbbbbd.",
+    "..aa...aaccdddddd..",
+    "..a....aacccb......",
+    "..a...aaabccb.dd...",
+    "..aaaaaabbcc.dd....",
+    "......aa.ddcc.dd...",
+    "......aa.dbccbdd...",
+]
+
+# Accion en la pared: suelta la mano y la levanta.
+_MONO_ACCION_TREPAR = [
+    "..........bb..",
+    "..aaaaaa..bb..",
+    ".aaabbbba.c...",
+    ".aabbbbbb.c...",
+    "bbabebbbe.c...",
+    "bbabbbbbbbc...",
+    ".aaabbbbbc....",
+    "...aacccc.....",
+    "...aaccbddddbb",
+    "...aacbc......",
+    "...aacbc......",
+    "...aaccc......",
+    "...aaccccccc..",
+    "..a.dd....ccbb",
+    ".a....dd......",
+    ".a......dddddd",
+    "..aa..........",
+]
+
 
 def _paso(filas):
     """Segundo cuadro de caminata: el cuerpo baja un pixel y la cola se mueve."""
@@ -220,6 +275,15 @@ MASCOTAS = {
             "trepar": [_MONO_TREPAR1, _MONO_TREPAR2],
             "colgar": [_MONO_COLGAR1, _MONO_COLGAR2, _MONO_COLGAR3, _MONO_COLGAR4],
             "asustado": [_MONO_SUSTO1, _MONO_SUSTO2],
+            "accion": [_MONO_ACCION1, _MONO_ACCION2],
+            "accion_trepar": [_MONO_ACCION_TREPAR],
+            "accion_colgar": [_MONO_COLGAR4],          # mano de enfrente suelta
+        },
+        # pixel de la mano de donde sale la chispita (columna, fila), en el ultimo cuadro
+        "manos": {
+            "accion": (17, 0),
+            "accion_trepar": (10, 0),
+            "accion_colgar": (11, 11),
         },
     },
 }

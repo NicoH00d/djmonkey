@@ -14,8 +14,9 @@ You need Python 3.11 or newer (python.org, check "Add python to PATH").
 
 ## Usage
 - **Click** or **F9**: open/close the Spotify menu. Hover over the bubble to see the current song.
-- **Double click** or **F9 twice quickly**: next song (the monkey does a little hop).
+- **Double click** or **F9 twice quickly**: next song.
 - **Click anywhere else**: closes the menu.
+- Every action (next, play/pause, etc.) makes the monkey raise its hand and throw a little spark.
 - If Spotify is closed, the bubble says "open Spotify" and opens it when clicked.
 - **Drag**: move it around; it sticks to the nearest edge (and gets scared while you hold it).
 - **Right click**: Stay still / Start with Windows / Quit.
@@ -30,7 +31,7 @@ If that fails, it falls back to the media keys.
 macOS (AppleScript) and Linux (D-Bus) also work: `pip install -r requirements.txt` and `python main.py`.
 
 ## Adding pets
-Edit `mascotas.py`: each pet has poses (walk, climb, hang, scared), each with its animation frames,
+Edit `mascotas.py`: each pet has poses (walk, climb, hang, scared, action), each with its animation frames,
 drawn as rows of letters (1 letter = 1 pixel) plus a palette. Then: `python main.py <key>`.
 
 ## Size
