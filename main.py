@@ -11,9 +11,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap,
+from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPen, QPixmap,
                            QPolygonF, QTransform)
-from PySide6.QtWidgets import QApplication, QMenu, QToolTip, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
 
 import spotify
 from mascotas import MASCOTA_DEFAULT, MASCOTAS
@@ -555,6 +555,7 @@ class Mascota(QWidget):
         self._proyectar()
 
         self.pausado = False
+        self.oculto = False
         self.t = 0
         self.espera = 0
         self.parpadeo = 0
@@ -566,6 +567,7 @@ class Mascota(QWidget):
         self.menu_antes = False
 
         self.burbuja = Burbuja(self)
+        self.crear_bandeja(datos)
         self.timer = QTimer(self, interval=1000 // FPS, timeout=self._tick)
         self.timer.start()
         self._actualizar_ventana()
@@ -658,7 +660,12 @@ class Mascota(QWidget):
     def _tick(self):
         self.t += 1
         if self.t % 10 == 0 and me_avisaron():   # alguien abrio otra copia: "aqui estoy"
-            self.hacer_accion()
+            if self.oculto:
+                self.alternar_visible()
+            else:
+                self.hacer_accion()
+        if self.oculto:
+            return
         if self.accion_t:
             self.accion_t -= 1
             momento = 4 * (len(self.cuadros[self._pose()]) - 1)   # cuando la mano ya esta arriba
@@ -722,6 +729,13 @@ class Mascota(QWidget):
         """Un toque (click o F9) abre/cierra el menu al instante.
         Dos toques rapidos: el menu regresa como estaba y cambia la cancion."""
         ahora = time.monotonic()
+        if self.oculto:                          # escondido: F9 doble igual cambia la cancion
+            if ahora - self.ultimo_toque < DOBLE:
+                self.ultimo_toque = 0.0
+                self.siguiente_cancion()
+            else:
+                self.ultimo_toque = ahora
+            return
         if ahora - self.ultimo_toque < DOBLE:
             self.ultimo_toque = 0.0
             if self.menu_antes != (self.modo == "menu"):
@@ -737,7 +751,7 @@ class Mascota(QWidget):
 
     def hacer_accion(self):
         """Levanta la mano y saca una chispita (al cambiar cancion, play, etc.)."""
-        if self.modo == "arrastre":
+        if self.modo == "arrastre" or self.oculto:
             return
         self.accion_t = self.DURACION_ACCION
         self._actualizar_ventana()
@@ -830,8 +844,18 @@ class Mascota(QWidget):
 
     def contextMenuEvent(self, e):
         menu = QMenu()
+        self.llenar_menu(menu)
+        menu.exec(e.globalPos())
+
+    def llenar_menu(self, menu):
+        """Opciones del click derecho (en el mono, el globo y el icono de la bandeja)."""
+        menu.clear()
+        ver = QAction("Show monkey" if self.oculto else "Hide monkey", menu)
+        ver.triggered.connect(self.alternar_visible)
+        menu.addAction(ver)
         quieto = QAction("Walk around" if self.pausado else "Stay still", menu)
         quieto.triggered.connect(self._alternar_pausa)
+        quieto.setEnabled(not self.oculto)
         salir = QAction("Quit", menu)
         salir.triggered.connect(QApplication.quit)
         menu.addAction(quieto)
@@ -842,7 +866,45 @@ class Mascota(QWidget):
             menu.addAction(inicio)
         menu.addSeparator()
         menu.addAction(salir)
-        menu.exec(e.globalPos())
+
+    # ---------------------------------------------------------- bandeja (iconos ocultos)
+    def crear_bandeja(self, datos):
+        self.bandeja = None
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        filas = datos.get("icono") or datos["poses"]["caminar"][0]
+        icono = QIcon()
+        for lado in (16, 20, 24, 32, 48, 64):
+            pm = pixmap_de_filas(filas, datos["paleta"], max(1, lado // max(len(filas[0]), len(filas))))
+            cuadro = QPixmap(lado, lado)
+            cuadro.fill(Qt.transparent)
+            p = QPainter(cuadro)
+            p.drawPixmap((lado - pm.width()) // 2, (lado - pm.height()) // 2, pm)
+            p.end()
+            icono.addPixmap(cuadro)
+        self.bandeja = QSystemTrayIcon(icono, self)
+        self.bandeja.setToolTip("DJ Monkey")
+        self.menu_bandeja = QMenu()
+        self.menu_bandeja.aboutToShow.connect(lambda: self.llenar_menu(self.menu_bandeja))
+        self.llenar_menu(self.menu_bandeja)
+        self.bandeja.setContextMenu(self.menu_bandeja)
+        self.bandeja.activated.connect(self._click_bandeja)
+        self.bandeja.show()
+
+    def _click_bandeja(self, razon):
+        if razon == QSystemTrayIcon.Trigger:     # click izquierdo en el icono: mostrar/ocultar
+            self.alternar_visible()
+
+    def alternar_visible(self):
+        if self.oculto:
+            self.oculto = False
+            self.show()
+            self.hacer_accion()                  # saluda con su chispita
+        else:
+            self.cerrar_menu()
+            self.chispa.hide()
+            self.oculto = True
+            self.hide()
 
     def _alternar_pausa(self):
         self.pausado = not self.pausado

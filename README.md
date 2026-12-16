@@ -19,7 +19,8 @@ You need Python 3.11 or newer (python.org, check "Add python to PATH").
 - Every action (next, play/pause, etc.) makes the monkey raise its hand and throw a little spark.
 - If Spotify is closed, the bubble says "open Spotify" and opens it when clicked.
 - **Drag**: move it around; it sticks to the nearest edge (and gets scared while you hold it).
-- **Right click**: Stay still / Start with Windows / Quit.
+- **Right click**: Hide monkey / Stay still / Start with Windows / Quit.
+- **Tray icon** (the hidden icons next to the clock): click it to hide/show the monkey, right click for the same options. While hidden, F9 twice still skips the song.
 
 F9 and click-outside-to-close are Windows only. Change the key with `ATAJO_F` in `main.py`.
 

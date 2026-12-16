@@ -279,6 +279,8 @@ MASCOTAS = {
             "accion_trepar": [_MONO_ACCION_TREPAR],
             "accion_colgar": [_MONO_COLGAR4],          # mano de enfrente suelta
         },
+        # icono para la bandeja de Windows (iconos ocultos): solo la cara
+        "icono": [f[7:17] for f in _MONO_BASE[:6]],
         # pixel de la mano de donde sale la chispita (columna, fila), en el ultimo cuadro
         "manos": {
             "accion": (17, 0),
