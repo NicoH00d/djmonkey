@@ -1,4 +1,4 @@
-"""Teclas globales (Windows) y la ventana para asignarlas."""
+"""Teclas globales (Windows y macOS) y la ventana para asignarlas."""
 import sys
 
 from PySide6.QtCore import Qt
@@ -22,21 +22,37 @@ def texto(atajo):
     return atajo["nombre"] + ("  x2" if atajo.get("doble") else "")
 
 
-# ---------------------------------------------------------------- registro en Windows
+# ---------------------------------------------------------------- registro en el sistema
 class Atajos:
-    """Registra las teclas en Windows (RegisterHotKey) y dice que tecla llego."""
+    """Registra las teclas globales y dice que tecla llego.
 
-    def __init__(self, hwnd):
+    Windows: RegisterHotKey; la tecla llega como mensaje a la ventana `hwnd`.
+    macOS:   Carbon (ver mac.py); la tecla llega llamando a `al_presionar((vk, mods))`.
+    """
+
+    def __init__(self, hwnd, al_presionar=None):
         self.hwnd = hwnd
         self.ids = {}            # id -> (vk, mods)
+        self.mac = None
+        if sys.platform == "darwin":
+            import mac
+            self.mac = mac.TeclasGlobales(al_presionar)
 
     def registrar(self, atajos):
         """Registra cada tecla una vez. Devuelve los nombres que otra app ya tenia."""
         self.quitar()
+        fallaron, vistas = [], set()
+        if self.mac:
+            for atajo in atajos.values():
+                if not atajo or (atajo["vk"], atajo["mods"]) in vistas:
+                    continue
+                vistas.add((atajo["vk"], atajo["mods"]))
+                if not self.mac.registrar(atajo["vk"], atajo["mods"]):
+                    fallaron.append(atajo["nombre"])
+            return fallaron
         if not sys.platform.startswith("win"):
             return []
         import ctypes
-        fallaron, vistas = [], set()
         for atajo in atajos.values():
             if not atajo:
                 continue
@@ -52,6 +68,8 @@ class Atajos:
         return fallaron
 
     def quitar(self):
+        if self.mac:
+            self.mac.quitar()
         if sys.platform.startswith("win"):
             import ctypes
             for i in self.ids:

@@ -4,3 +4,5 @@ build/
 dist/
 *.spec
 !DJMonkey.spec
+.venv/
+.DS_Store
