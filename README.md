@@ -166,34 +166,7 @@ prueba_caida.py  tests the physics with the real monkey, no windows needed
 
 </details>
 
-## 🐒 Make your own pet
 
-Every pet lives in `mascotas.py` and is drawn with letters: **1 letter = 1 pixel**, `.` is transparent, and the palette says which color each letter is.
-
-```python
-"a": "#813d18",   # fur
-"b": "#d8a067",   # skin
-"e": "#201b18",   # eyes
-
-".........aaaaaa..",
-"........aaabbbba.",
-"........aabbbbbb.",
-".......bbabebbbe.",
-```
-
-A pet has one list of frames per pose, all facing **right**:
-
-| Pose | When |
-| --- | --- |
-| `caminar` | Walking on the floor (feet on the last row) |
-| `trepar` | Climbing a wall (hands and feet on the right column) |
-| `colgar` | Hanging from the ceiling (hands on the first row) |
-| `asustado` | While you drag it *(optional)* |
-| `accion`, `accion_trepar`, `accion_colgar` | Raising a hand to throw the spark *(optional)* |
-| `baile`, `dj` | Random dances while music plays *(optional)* |
-| `agachado` | Landing after a fall *(optional)* |
-
-Then run it with `python main.py <your-pet-key>`.
 
 ## 🤝 Contributing
 
