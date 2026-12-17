@@ -1,6 +1,7 @@
 """Mascota de escritorio que camina por los bordes de la pantalla.
 Click izquierdo: abre/cierra el mini menu de Spotify.
-Arrastrar: mueve la mascota (se pega al borde mas cercano).
+Arrastrar: mueve la mascota (cerca de un borde se pega; si no, se cae o sale volando
+hasta agarrarse del borde con el que choque).
 Click derecho: opciones (quedarse quieto, salir).
 """
 import math
@@ -25,12 +26,23 @@ from notificacion import Notificacion
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 
 ESCALA = 3          # tamano de cada pixel del sprite en pantalla
-FPS = 30
-VELOCIDAD = 1.5     # pixeles de pantalla por cuadro
+FPS = 62            # veces por segundo que se mueve (monitores de 60 Hz); no cambia la velocidad
+RITMO = 21          # cuadros por segundo de las animaciones, las pausas y el azar
+VELOCIDAD = 32      # pixeles de pantalla por segundo
 PROB_TREPAR = 0.6   # al llegar a una esquina: trepar o darse la vuelta
 PROB_ANIMACION = 0.0012   # por cuadro caminando: bailar o cabecear (~cada 30 s)
-GIRADAS = ("baile", "dj")  # poses dibujadas para el piso que se giran segun el borde
+GIRADAS = ("baile", "dj", "agachado")  # poses dibujadas para el piso que se giran segun el borde
 DOBLE = 0.4         # segundos para contar como doble click / doble tecla
+EN_AIRE = ("arrastre", "caida")  # modos en los que no esta pegada a ningun borde
+GRAVEDAD = 1800     # pixeles por segundo, por segundo
+REBOTA_DESDE = 2100  # pixeles por segundo: si choca mas lento se agarra (caer de todo lo alto da ~1880)
+REBOTE = 0.2        # velocidad que conserva al rebotar
+FRENADO = 10        # que tan rapido frena al deslizarse en el piso
+PARA = 150          # pixeles por segundo: mas lento que esto en el piso se queda
+AGACHADO = 6        # cuadros que se queda agachado al aterrizar
+PEGARSE = 80        # si la sueltas asi de cerca de un borde (y despacio) se pega
+DESPACIO = 240      # pixeles por segundo: mas rapido que esto es lanzarla
+PROB_RESBALAR = 0.0008    # por cuadro caminando en el techo: se cae (~cada minuto)
 
 # Spotify se controla en un hilo aparte para que la ventana nunca se trabe.
 _trabajador = ThreadPoolExecutor(max_workers=1)
@@ -559,21 +571,26 @@ class Mascota(QWidget):
         g = self.pantalla()
         self.cx = g.left() + g.width() * random.uniform(0.2, 0.8)
         self.cy = 0
-        self.modo = "caminar"              # caminar | quieto | menu | arrastre
+        self.modo = "caminar"              # caminar | quieto | menu | arrastre | caida
         self.accion_t = 0                  # cuadros que le quedan a la animacion de accion
+        self.agachado = 0                  # cuadros que le quedan agachado
         self.animacion = None              # "baile" / "dj" mientras esta quieto
         self.revisando_musica = False
         self._proyectar()
 
         self.pausado = False
         self.oculto = False
-        self.t = 0
+        self.t = 0                         # cuadros de animacion (RITMO)
+        self.cuadro = 0                    # cuadros de movimiento (FPS)
+        self.pintado = None                # el dibujo que esta en pantalla
         self.espera = 0
         self.parpadeo = 0
         self.arrastre_inicio = None
         self.manos = datos.get("manos", {})
         self.chispa = Chispa()
         self.pos_arrastre = QPoint()
+        self.rastro = []                   # (hora, punto) del mouse en los ultimos 0.1 s de arrastre
+        self.vx = self.vy = 0              # solo se usan en la caida
         self.ultimo_toque = 0.0
         self.ultima_tecla = None
         self.menu_antes = False
@@ -590,7 +607,7 @@ class Mascota(QWidget):
         self.letra = cargar_letra_mano()
         self.notificacion = Notificacion(pixmap_de_filas(datos["poses"]["caminar"][0], pal, 2),
                                          self.letra)
-        self.timer = QTimer(self, interval=1000 // FPS, timeout=self._tick)
+        self.timer = QTimer(self, interval=1000 // FPS, timerType=Qt.PreciseTimer, timeout=self._tick)
         self.timer.start()
         self._actualizar_ventana()
 
@@ -604,7 +621,7 @@ class Mascota(QWidget):
         return g.left(), g.top(), g.left() + g.width(), g.top() + g.height()
 
     def _pose(self, borde=None):
-        if self.modo == "arrastre":          # lo agarraste: se asusta
+        if self.modo in EN_AIRE:             # lo agarraste o se cae: se asusta
             return "asustado" if "asustado" in self.cuadros else "colgar"
         borde = self.borde if borde is None else borde
         base = {self.ABAJO: "caminar", self.ARRIBA: "colgar"}.get(borde, "trepar")
@@ -612,13 +629,15 @@ class Mascota(QWidget):
             accion = "accion" if base == "caminar" else "accion_" + base
             if accion in self.cuadros:
                 return accion
+        if self.agachado and self.modo == "quieto" and "agachado" in self.cuadros:
+            return "agachado"
         if self.animacion and self.modo == "quieto":
             return self.animacion
         return base
 
     def _espejo(self):
         """Los sprites miran a la derecha: se voltean segun el lado o la direccion."""
-        if self.modo == "arrastre":
+        if self.modo in EN_AIRE:
             return False
         if self.borde == self.ABAJO:
             return self.dir < 0              # camina a la izquierda
@@ -665,7 +684,7 @@ class Mascota(QWidget):
 
     def _cuadro_actual(self):
         pose = self._pose()
-        if self.modo == "arrastre":
+        if self.modo in EN_AIRE:
             return self._sprite(pose, (self.t // 4) % len(self.cuadros[pose]))
         if self.accion_t:
             return self._sprite(pose, min(len(self.cuadros[pose]) - 1, self._accion_pasado() // 4))
@@ -687,12 +706,26 @@ class Mascota(QWidget):
             tx, ty = (random.randint(-1, 1), random.randint(-1, 1)) if self.t % 2 else (0, 0)
             self.move(self.pos_arrastre + QPoint(tx, ty))
         else:
-            self._proyectar()                # por si la pose cambio de tamano
+            if self.modo != "caida":
+                self._proyectar()            # por si la pose cambio de tamano
             self.move(int(self.cx - pm.width() / 2), int(self.cy - pm.height() / 2))
-        self.update()
+        if pm is not self.pintado:           # si solo se movio no hace falta repintar
+            self.update()
 
     # ---------------------------------------------------------- animacion
     def _tick(self):
+        self.cuadro += 1
+        if self.cuadro % max(1, round(FPS / RITMO)) == 0:
+            self._animar()
+        if self.oculto:
+            return
+        if self.modo == "caida":                 # aunque este en pausa: no se queda flotando
+            self._caer()
+        elif self.modo == "caminar" and not self.pausado and not self.accion_t:
+            self._caminar()
+        self._actualizar_ventana()
+
+    def _animar(self):
         self.t += 1
         if self.t % 10 == 0 and me_avisaron():   # alguien abrio otra copia: "aqui estoy"
             if self.oculto:
@@ -706,15 +739,18 @@ class Mascota(QWidget):
             momento = 4 * (len(self.cuadros[self._pose()]) - 1)   # cuando la mano ya esta arriba
             if self._accion_pasado() == max(1, momento):
                 self._lanzar_chispa()
+        if self.agachado:
+            self.agachado -= 1
         if self.parpadeo > 0:
             self.parpadeo -= 1
         elif random.random() < 0.01:
             self.parpadeo = 5
 
         if self.modo == "caminar" and not self.pausado and not self.accion_t:
-            self._caminar()
-            if random.random() < 0.004:
-                self.modo, self.espera = "quieto", random.randint(FPS * 2, FPS * 6)
+            if self.borde == self.ARRIBA and random.random() < PROB_RESBALAR:
+                self._soltar()
+            elif random.random() < 0.004:
+                self.modo, self.espera = "quieto", random.randint(RITMO * 3, RITMO * 8)
                 self.animacion = None
             elif random.random() < PROB_ANIMACION and not self.revisando_musica:
                 # le dan ganas de bailar: primero revisa (en otro hilo) si hay musica
@@ -727,10 +763,9 @@ class Mascota(QWidget):
                 self.animacion = None
                 if random.random() < 0.3:
                     self.dir *= -1
-        self._actualizar_ventana()
 
     def _caminar(self):
-        v = VELOCIDAD * self.dir * (1 if self.borde == self.ABAJO else 0.7)
+        v = VELOCIDAD / FPS * self.dir * (1 if self.borde == self.ABAJO else 0.7)
         dx, dy = {self.ABAJO: (v, 0), self.DERECHA: (0, -v),
                   self.ARRIBA: (-v, 0), self.IZQUIERDA: (0, v)}[self.borde]
         antes = (self.cx, self.cy)
@@ -744,9 +779,42 @@ class Mascota(QWidget):
             else:
                 self.dir *= -1
 
+    def _soltar(self, vx=0, vy=0):
+        self.modo, self.accion_t = "caida", 0
+        self.vx, self.vy = vx, vy
+
+    def _caer(self):
+        """Un cuadro de caida: al chocar con un borde se agarra de el, o rebota si iba muy rapido."""
+        L, T, R, B = self._limites()             # antes de moverse: no se sale de su pantalla
+        pm = self._cuadro_actual()
+        w, h = pm.width() / 2, pm.height() / 2
+        self.vy += GRAVEDAD / FPS
+        x, y = self.cx + self.vx / FPS, self.cy + self.vy / FPS
+        self.cx, self.cy = min(max(x, L + w), R - w), min(max(y, T + h), B - h)
+        # solo choca si iba hacia afuera (la pueden soltar ya un poco salida de la pantalla)
+        agarra = None
+        if (x - self.cx) * self.vx > 0:
+            pared = self.DERECHA if self.vx > 0 else self.IZQUIERDA
+            self.vx *= 0 if abs(self.vx) < REBOTA_DESDE else -REBOTE
+            if not self.vx:
+                agarra = pared
+        if (y - self.cy) * self.vy > 0:
+            piso = self.vy > 0
+            self.vy *= 0 if abs(self.vy) < REBOTA_DESDE else -REBOTE
+            if piso:                             # el piso le gana a la pared, y primero se desliza
+                self.vx *= 1 - FRENADO / FPS
+                agarra = self.ABAJO if not self.vy and abs(self.vx) < PARA else None
+            elif not self.vy:
+                agarra = self.ARRIBA
+        if agarra is not None:
+            self.borde = agarra
+            self.modo, self.espera = "quieto", RITMO * 3
+            self.agachado = AGACHADO
+
     def paintEvent(self, _):
         p = QPainter(self)
-        p.drawPixmap(0, 0, self._cuadro_actual())
+        self.pintado = self._cuadro_actual()
+        p.drawPixmap(0, 0, self.pintado)
         p.end()
 
     # ---------------------------------------------------------- menu
@@ -764,7 +832,7 @@ class Mascota(QWidget):
     def alternar_menu(self):
         if self.modo == "menu":
             self.cerrar_menu()
-        else:
+        elif self.modo not in EN_AIRE:
             self.abrir_menu()
 
     def toque(self):
@@ -788,7 +856,7 @@ class Mascota(QWidget):
 
     def hacer_accion(self):
         """Levanta la mano y saca una chispita (al cambiar cancion, play, etc.)."""
-        if self.modo == "arrastre" or self.oculto:
+        if self.modo in EN_AIRE or self.oculto:
             return
         self.accion_t = self.DURACION_ACCION
         self._actualizar_ventana()
@@ -933,7 +1001,7 @@ class Mascota(QWidget):
             return
         opciones = [a for a in ("baile", "dj") if a in self.cuadros]
         if opciones:
-            self.modo, self.espera = "quieto", random.randint(FPS * 4, FPS * 8)
+            self.modo, self.espera = "quieto", random.randint(RITMO * 6, RITMO * 11)
             self.animacion = random.choice(opciones)
             self._actualizar_ventana()
 
@@ -945,10 +1013,26 @@ class Mascota(QWidget):
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
             self.arrastre_inicio = (e.globalPosition().toPoint(), self.pos())
+            self.rastro = []
+            self._anotar_mouse(e)
+            if self.modo == "caida":             # atrapada en el aire
+                self.modo, self.pos_arrastre = "arrastre", self.pos()
+
+    def _anotar_mouse(self, e):
+        ahora = time.monotonic()
+        self.rastro = [r for r in self.rastro if ahora - r[0] < 0.1]
+        self.rastro.append((ahora, e.globalPosition().toPoint()))
+
+    def _velocidad_mouse(self):
+        """Pixeles por segundo en los ultimos 0.1 s (si el mouse ya estaba quieto, 0)."""
+        (t0, a), (t1, b) = self.rastro[0], self.rastro[-1]
+        seg = max(0.03, t1 - t0)
+        return (b.x() - a.x()) / seg, (b.y() - a.y()) / seg
 
     def mouseMoveEvent(self, e):
         if not self.arrastre_inicio:
             return
+        self._anotar_mouse(e)
         inicio, pos0 = self.arrastre_inicio
         delta = e.globalPosition().toPoint() - inicio
         if self.modo != "arrastre" and delta.manhattanLength() > 5:
@@ -960,7 +1044,11 @@ class Mascota(QWidget):
             self._actualizar_ventana()
 
     def mouseDoubleClickEvent(self, e):
-        if e.button() == Qt.LeftButton:
+        if e.button() != Qt.LeftButton:
+            return
+        if self.modo == "caida":
+            self.mousePressEvent(e)          # la atraparon justo despues de soltarla
+        else:
             self.toque()                     # el segundo click del doble
 
     def mouseReleaseEvent(self, e):
@@ -973,10 +1061,16 @@ class Mascota(QWidget):
             L, T, R, B = self._limites()
             dist = {self.ABAJO: B - c.y(), self.ARRIBA: c.y() - T,
                     self.DERECHA: R - c.x(), self.IZQUIERDA: c.x() - L}
-            self.borde = min(dist, key=dist.get)
-            self.modo = "quieto"
-            self.espera = FPS * 2
-            self._proyectar()
+            borde = min(dist, key=dist.get)
+            self._anotar_mouse(e)
+            vx, vy = self._velocidad_mouse()
+            if dist[borde] < PEGARSE and math.hypot(vx, vy) < DESPACIO:
+                self.borde = borde
+                self.modo = "quieto"
+                self.espera = RITMO * 3
+                self._proyectar()
+            else:
+                self._soltar(vx, vy)
             self._actualizar_ventana()
         else:
             self.toque()
