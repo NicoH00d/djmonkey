@@ -10,9 +10,10 @@ import json
 import os
 import sys
 
-F9 = 0x78   # tecla virtual de Windows para F9
+# codigo de la tecla F9: en macOS es otro (kVK_F9)
+F9 = 0x65 if sys.platform == "darwin" else 0x78
 
-# Cada atajo: {"vk": tecla virtual de Windows, "mods": modificadores, "doble": True/False,
+# Cada atajo: {"vk": codigo de la tecla (el de Windows o el de macOS), "mods": modificadores, "doble": True/False,
 #              "nombre": texto para mostrar}  o None si no tiene tecla.
 DEFAULT = {
     "notificaciones": True,

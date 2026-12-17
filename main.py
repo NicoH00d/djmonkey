@@ -52,8 +52,14 @@ def en_fondo(func):
     _trabajador.submit(func)
 
 
+TECLAS_GLOBALES = sys.platform.startswith("win") or sys.platform == "darwin"
+
+
 def mouse_presionado():
-    """True si algun boton del mouse esta presionado en cualquier parte (Windows)."""
+    """True si algun boton del mouse esta presionado en cualquier parte (Windows y macOS)."""
+    if sys.platform == "darwin":
+        import mac
+        return mac.mouse_presionado()
     if not sys.platform.startswith("win"):
         return False
     import ctypes
@@ -336,7 +342,7 @@ class Burbuja(QWidget):
 
     def texto_ayuda(self):
         sig = self.mascota.config["atajos"].get("next")
-        if sys.platform.startswith("win") and sig:
+        if TECLAS_GLOBALES and sig:
             siguiente = f"{teclas.texto(sig)} (or double click) for next song"
         else:
             siguiente = "Double click the monkey for next song"
@@ -610,6 +616,10 @@ class Mascota(QWidget):
         self.timer = QTimer(self, interval=1000 // FPS, timerType=Qt.PreciseTimer, timeout=self._tick)
         self.timer.start()
         self._actualizar_ventana()
+        if sys.platform == "darwin":             # que se vea en todos los escritorios
+            import mac
+            for ventana in (self, self.burbuja, self.chispa, self.notificacion):
+                mac.en_todos_los_espacios(ventana)
 
     # ---------------------------------------------------------- geometria
     def pantalla(self):
@@ -887,12 +897,12 @@ class Mascota(QWidget):
         if self.oculto:
             self.buscar_cancion(espera=0.3)      # para que la notificacion salga rapido
 
-    # ---------------------------------------------------------- teclas globales (Windows)
+    # ---------------------------------------------------------- teclas globales (Windows y macOS)
     def registrar_atajos(self):
-        if not sys.platform.startswith("win"):
+        if not TECLAS_GLOBALES:
             return
         if not hasattr(self, "atajos_win"):
-            self.atajos_win = teclas.Atajos(int(self.winId()))
+            self.atajos_win = teclas.Atajos(int(self.winId()), self._presion)
             QApplication.instance().aboutToQuit.connect(self.atajos_win.quitar)
         # (vk, mods) -> {"simple": accion, "doble": accion}
         self.mapa_teclas = {}
@@ -1096,10 +1106,17 @@ class Mascota(QWidget):
         notif.setChecked(self.config["notificaciones"])
         notif.toggled.connect(self._alternar_notificaciones)
         menu.addAction(notif)
-        if sys.platform.startswith("win"):
+        if TECLAS_GLOBALES:
             atajos = QAction("Key bindings...", menu)
             atajos.triggered.connect(self.abrir_teclas)
             menu.addAction(atajos)
+        if sys.platform == "darwin":
+            import mac
+            inicio = QAction("Start at login", menu, checkable=True)
+            inicio.setChecked(mac.inicio_activo())
+            inicio.toggled.connect(lambda si: mac.poner_inicio(si, __file__))
+            menu.addAction(inicio)
+        elif sys.platform.startswith("win"):
             inicio = QAction("Start with Windows", menu, checkable=True)
             inicio.setChecked(inicio_windows_activo())
             inicio.toggled.connect(poner_inicio_windows)
@@ -1132,7 +1149,9 @@ class Mascota(QWidget):
         self.bandeja.show()
 
     def _click_bandeja(self, razon):
-        if razon == QSystemTrayIcon.Trigger:     # click izquierdo en el icono: mostrar/ocultar
+        # click izquierdo en el icono: mostrar/ocultar
+        # (en macOS el click ya abre el menu, que trae Hide/Show monkey)
+        if razon == QSystemTrayIcon.Trigger and sys.platform != "darwin":
             self.alternar_visible()
 
     def alternar_visible(self):
@@ -1171,10 +1190,16 @@ def cargar_letra_mano():
 # ---------------------------------------------------------------- una sola instancia
 _candado = None      # se guarda para que el candado dure mientras corre el programa
 _aviso = None        # (Windows) evento para que otra copia le avise al mono que ya corre
+_avisado = False     # (macOS y Linux) otra copia mando la senal SIGUSR1
+
+
+def _senal_aviso(*_):
+    global _avisado
+    _avisado = True
 
 
 def ya_esta_corriendo():
-    """True si ya hay un mono abierto. Si hay, en Windows le avisa para que haga su chispita."""
+    """True si ya hay un mono abierto. Si hay, le avisa para que haga su chispita."""
     global _candado, _aviso
     if sys.platform.startswith("win"):
         import ctypes
@@ -1188,17 +1213,33 @@ def ya_esta_corriendo():
             k32.SetEvent(ctypes.c_void_p(_aviso))
         return otro
     import fcntl
+    import signal
     import tempfile
-    _candado = open(os.path.join(tempfile.gettempdir(), "djmonkey.lock"), "w")
+    # el candado guarda el numero de proceso del mono que ya corre, para poder avisarle
+    _candado = open(os.path.join(tempfile.gettempdir(), "djmonkey.lock"), "a+")
     try:
         fcntl.flock(_candado, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return False
     except OSError:
+        try:
+            _candado.seek(0)
+            os.kill(int(_candado.read().strip()), signal.SIGUSR1)
+        except (OSError, ValueError):
+            pass
         return True
+    _candado.seek(0)
+    _candado.truncate()
+    _candado.write(str(os.getpid()))
+    _candado.flush()
+    signal.signal(signal.SIGUSR1, _senal_aviso)
+    return False
 
 
 def me_avisaron():
-    """(Windows) True si otra copia intento abrirse."""
+    """True si otra copia intento abrirse."""
+    global _avisado
+    if _avisado:
+        _avisado = False
+        return True
     if not _aviso:
         return False
     import ctypes
@@ -1210,6 +1251,9 @@ def main():
         return
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
+    if sys.platform == "darwin":
+        import mac
+        mac.sin_dock()
     # globitos de texto (cancion y ayuda) con el mismo estilo del menu
     app.setStyleSheet("QToolTip { color: white; background-color: #111111; border: 2px solid white;"
                       " border-radius: 7px; padding: 4px 6px; font-weight: bold;"

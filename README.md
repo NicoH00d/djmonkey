@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/NicoH00d/djmonkey/releases"><img src="https://img.shields.io/github/v/release/NicoH00d/djmonkey?include_prereleases&label=release&color=d8a067" alt="Release"></a>
   <img src="https://img.shields.io/badge/Windows-0078D6?logo=windows&logoColor=white" alt="Windows">
-  <img src="https://img.shields.io/badge/macOS-beta-555555?logo=apple&logoColor=white" alt="macOS beta">
+  <img src="https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white" alt="macOS">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/for-Spotify-1DB954?logo=spotify&logoColor=white" alt="For Spotify">
 </p>
@@ -63,17 +63,28 @@
 
 - 🧗 Walks the floor, climbs the walls and hangs from the ceiling, with its own animation for each side.
 - ⌨️ Global hotkeys that work from any app (F9 by default), fully remappable.
+- 💻 Works on Windows and macOS (on a Mac it lives in the menu bar, with no Dock icon).
 - 🙈 Tray icon to hide or show it whenever you want.
 - 🎧 Offers to open Spotify if it is closed.
 - 🪶 Light: no login, no Spotify API, no internet. Only one monkey runs at a time.
 
 ## 📥 Download
 
+### Windows
+
 1. Download **`DJMonkey.exe`** from the [latest release](https://github.com/NicoH00d/djmonkey/releases).
 2. Run it. Windows may say *"Windows protected your PC"* because the app is not signed: click **More info** and then **Run anyway**.
 3. Open the **Spotify desktop app** and click the monkey. 🐒
 
 > Want it every time you turn on your PC? Right click the monkey and check **Start with Windows**.
+
+### macOS
+
+1. [Clone or download](#-build-from-source) the repo and double click **`iniciar.command`** (or **`crear_app.command`** to get `DJMonkey.app`).
+2. If macOS says the `.command` file can't be opened, right click it and choose **Open**.
+3. The first time the monkey touches Spotify, macOS asks if it can control Spotify: click **Allow**.
+
+> On a Mac the monkey has no Dock icon: look for it in the menu bar. Right click it and check **Start at login** to have it every day.
 
 ## 🎮 Controls
 
@@ -85,8 +96,8 @@
 | Hover the menu | See the current song |
 | **Drag** it | Move it (it gets scared). Drop it near an edge and it sticks there, anywhere else it falls |
 | **Throw** it (let go while moving) | It flies and grabs the edge it hits. Click it mid-air to catch it |
-| **Right click** it | Hide monkey, Stay still, Song notifications, Key bindings, Start with Windows, Quit |
-| Click the **tray icon** | Hide or show the monkey |
+| **Right click** it | Hide monkey, Stay still, Song notifications, Key bindings, Start with Windows (Start at login on a Mac), Quit |
+| Click the **tray icon** | Hide or show the monkey (on a Mac, the menu bar icon opens the options) |
 
 ### ⌨️ Key bindings
 
@@ -102,6 +113,8 @@ Right click the monkey and pick **Key bindings...** to choose global keys for:
 
 Each one can be a single press or a double press (**x2**), with Ctrl, Alt or Shift if you want. Your keys keep working while the monkey is hidden.
 
+On a Mac, hold **fn** if your F keys control brightness or volume.
+
 <br clear="right">
 
 ## 🛠️ Build from source
@@ -113,12 +126,12 @@ git clone https://github.com/NicoH00d/djmonkey.git
 cd djmonkey
 ```
 
-| | Windows | macOS / Linux |
-| --- | --- | --- |
-| **Run it** | Double click `iniciar.bat` | `pip3 install -r requirements.txt` then `python3 main.py` |
-| **Build the app** | Double click `crear_exe.bat`, you get `dist\DJMonkey.exe` | Not ready yet |
+| | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| **Run it** | Double click `iniciar.bat` | Double click `iniciar.command` | `pip3 install -r requirements.txt` then `python3 main.py` |
+| **Build the app** | Double click `crear_exe.bat`, you get `dist\DJMonkey.exe` | Double click `crear_app.command`, you get `dist/DJMonkey.app` | Not ready yet |
 
-The build uses `DJMonkey.spec`, which leaves out the parts of Qt the monkey does not use, so the `.exe` stays small.
+The build uses `DJMonkey.spec`, which leaves out the parts of Qt the monkey does not use, so the app stays small.
 
 <details>
 <summary><b>How it controls Spotify</b></summary>
@@ -130,10 +143,10 @@ No login and no Spotify API: it talks to the Spotify app already running on your
 | OS | How |
 | --- | --- |
 | Windows | The system media controls (the same ones as the volume flyout), with the media keys as a backup |
-| macOS | AppleScript (macOS asks for permission the first time) |
+| macOS | AppleScript (macOS asks for permission the first time). Hotkeys use the system hotkey API, so no Accessibility permission is needed |
 | Linux | MPRIS over D-Bus (`playerctl` if installed) |
 
-Global hotkeys and closing the menu by clicking outside are Windows only for now.
+Global hotkeys and closing the menu by clicking outside work on Windows and macOS.
 
 </details>
 
@@ -157,10 +170,11 @@ Global hotkeys and closing the menu by clicking outside are Windows only for now
 main.py          the monkey, its menu bubble, the spark and the tray icon
 mascotas.py      the pixel art (every pose of every pet)
 spotify.py       talks to Spotify on Windows, macOS and Linux
+mac.py           macOS only: hotkeys, menu bar app, start at login
 teclas.py        global hotkeys and the Key bindings window
 notificacion.py  the song card
 config.py        saves your settings
-DJMonkey.spec    recipe to build the .exe
+DJMonkey.spec    recipe to build DJMonkey.exe (Windows) and DJMonkey.app (macOS)
 prueba_caida.py  tests the physics with the real monkey, no windows needed
 ```
 
