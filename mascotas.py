@@ -8,8 +8,9 @@ Poses (cada una con los cuadros de animacion que quieras):
 - trepar:  manos y pies tocando la columna de la derecha (paredes).
 - colgar:  manos en la primera fila (techo).
 - asustado: cuando lo arrastras (opcional; si no hay, usa colgar).
-- baile, dj: animaciones al azar (opcionales). Se dibujan para el piso y se giran solas
-           en las paredes y el techo.
+- agachado: un momento al aterrizar de una caida (opcional).
+- baile, dj: animaciones al azar (opcionales). Igual que agachado, se dibujan para el piso
+           y se giran solas en las paredes y el techo.
 - accion, accion_trepar, accion_colgar: levanta la mano al hacer algo, abajo,
            en la pared y en el techo (opcionales). En "manos" va el pixel de la
            mano de donde sale la chispita.
@@ -357,6 +358,7 @@ MASCOTAS = {
             "trepar": [_MONO_TREPAR1, _MONO_TREPAR2],
             "colgar": [_MONO_COLGAR1, _MONO_COLGAR2, _MONO_COLGAR3, _MONO_COLGAR4],
             "asustado": [_MONO_SUSTO1, _MONO_SUSTO2],
+            "agachado": [_MONO_BASE[:6] + [_MONO_BASE[8], _MONO_BASE[9], _MONO_BASE[11]]],
             "accion": [_MONO_ACCION1, _MONO_ACCION2],
             "accion_trepar": [_MONO_ACCION_TREPAR],
             "accion_colgar": [_MONO_COLGAR4],          # mano de enfrente suelta

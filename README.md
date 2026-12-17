@@ -18,7 +18,8 @@ You need Python 3.11 or newer (python.org, check "Add python to PATH").
 - **Click anywhere else**: closes the menu.
 - Every action (next, play/pause, etc.) makes the monkey raise its hand and throw a little spark.
 - If Spotify is closed, the bubble says "open Spotify" and opens it when clicked.
-- **Drag**: move it around; it sticks to the nearest edge (and gets scared while you hold it).
+- **Drag**: move it around (it gets scared while you hold it). Let go gently near an edge and it sticks there; anywhere else it falls.
+- **Throw**: let go while moving and it flies until it grabs whatever edge it hits, in a little crouch. Throw it really hard and it bounces off instead. Click it mid-air to catch it. Sometimes it also slips off the top of the screen by itself.
 - **Right click**: Hide monkey / Stay still / Song notifications / Key bindings / Start with Windows / Quit.
 - **Tray icon** (the hidden icons next to the clock): click it to hide/show the monkey, right click for the same options. While hidden, your keys still work.
 - **Song notifications**: while the monkey is hidden, a little card with the song name and artist pops up in the top right corner every time the song changes. Turn it on/off from the menu.
