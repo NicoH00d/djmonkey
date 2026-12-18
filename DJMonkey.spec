@@ -1,6 +1,7 @@
 # Receta de PyInstaller para crear DJMonkey.exe (Windows) o DJMonkey.app (macOS)
 # lo mas ligero posible.
 # Uso: python -m PyInstaller --noconfirm DJMonkey.spec
+import os
 import sys
 
 from PyInstaller.utils.hooks import collect_submodules
@@ -20,8 +21,8 @@ SOBRA = [
 a = Analysis(
     ["main.py"],
     hiddenimports=[] if MAC else collect_submodules("winrt"),
-    datas=[("fuentes/GochiHand-Regular.ttf", "fuentes"), ("fuentes/OFL.txt", "fuentes"),
-           ("sonidos/mono.wav", "sonidos")],
+    datas=[("fuentes/GochiHand-Regular.ttf", "fuentes"), ("fuentes/OFL.txt", "fuentes")]
+          + ([("sonidos/mono.wav", "sonidos")] if os.path.exists("sonidos/mono.wav") else []),
     excludes=["tkinter", "unittest", "pydoc", "doctest", "lib2to3", "test",
               "PySide6.QtNetwork", "PySide6.QtOpenGL", "PySide6.QtQml", "PySide6.QtSvg"],
     noarchive=False,

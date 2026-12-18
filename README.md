@@ -71,7 +71,7 @@
 - 🧗 Walks the floor, climbs the walls and hangs from the ceiling, with its own animation for each side.
 - ⌨️ Global hotkeys that work from any app (F9 by default), fully remappable.
 - 💻 Works on Windows and macOS (on a Mac it lives in the menu bar, with no Dock icon).
-- 🙈 Tray icon to hide or show it whenever you want (it lets out a little monkey call, turn it off with **Sounds**).
+- 🙈 Tray icon to hide or show it whenever you want.
 - 🎧 Offers to open Spotify if it is closed.
 - 🪶 Light: no login, no Spotify API, no internet. Only one monkey runs at a time.
 
@@ -104,7 +104,7 @@
 | **Drag** it | Move it (it gets scared). Drop it near an edge and it sticks there, anywhere else it falls |
 | **Throw** it (let go while moving) | It flies and grabs the edge it hits. Click it mid-air to catch it |
 | Throw it into the **net** | Score points (see below) |
-| **Right click** it | Hide monkey, Stay still, Show net, Sounds, Song notifications, Key bindings, Start with Windows (Start at login on a Mac), Quit |
+| **Right click** it | Hide monkey, Stay still, Show net, Song notifications, Key bindings, Start with Windows (Start at login on a Mac), Quit |
 | Click the **tray icon** | Hide or show the monkey (on a Mac, the menu bar icon opens the options) |
 
 ### 🏀 Basketball
