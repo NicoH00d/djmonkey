@@ -104,7 +104,7 @@
 | **Drag** it | Move it (it gets scared). Drop it near an edge and it sticks there, anywhere else it falls |
 | **Throw** it (let go while moving) | It flies and grabs the edge it hits. Click it mid-air to catch it |
 | Throw it into the **net** | Score points (see below) |
-| **Right click** it | Hide monkey, Stay still, Show net, Song notifications, Key bindings, Start with Windows (Start at login on a Mac), Quit |
+| **Right click** it | Hide monkey, Stay still, Show net, Sounds, Song notifications, Key bindings, Start with Windows (Start at login on a Mac), Quit |
 | Click the **tray icon** | Hide or show the monkey (on a Mac, the menu bar icon opens the options) |
 
 ### 🏀 Basketball
@@ -115,7 +115,7 @@ Right click the monkey and pick **Show net**: a hoop appears on the left or righ
 - **Distance:** points come from the straight line between where you let go and the hoop, so a soft arc and a hard throw from the same spot score the same. Scoring from the other side of the screen is worth about 100 points, on any monitor.
 - **How it went in:** **x2** for a clean *Swish!*, **x1.5** for a *Bank shot!* off the backboard, **x1** if it touched the rim.
 - **No cheating:** let go right next to the hoop and it says *Too close!*
-- After every basket the hoop moves. Your score and best shot show up in the right click menu, and the best shot is saved.
+- Every basket plays a little *swish* (turn it off with **Sounds**) and then the hoop moves. Your score and best shot show up in the right click menu, and the best shot is saved.
 
 ### ⌨️ Key bindings
 

@@ -609,6 +609,7 @@ class Mascota(QWidget):
         self.marcador = 0                  # puntos de esta sesion
         self.jugaba = False                # la canasta estaba puesta antes de esconder al mono
         self.sonido = Sonido(os.path.join(BASE, "sonidos", "mono.wav"))
+        self.sonido_enceste = Sonido(os.path.join(BASE, "sonidos", "enceste.wav"))
         self.rastro = []                   # (hora, punto) del mouse en los ultimos 0.1 s de arrastre
         self.vx = self.vy = 0              # solo se usan en la caida
         self.ultimo_toque = 0.0
@@ -815,8 +816,11 @@ class Mascota(QWidget):
     # ---------------------------------------------------------- basketball (Show net)
     def gritar(self):
         """Sonido del mono (si estan prendidos; nunca se encima con el anterior)."""
+        self.sonar(self.sonido)
+
+    def sonar(self, sonido):
         if self.config.get("sonidos", True):
-            self.sonido.tocar()
+            sonido.tocar()
 
     def _alternar_sonidos(self, si):
         self.config["sonidos"] = si
@@ -905,6 +909,7 @@ class Mascota(QWidget):
         aro = self.canasta.centro_aro()
         puntos, _, texto = canasta.calificar(desde, aro, self.pego or "limpio", 2 * rb, pantalla.width())
         self.canasta.enceste()
+        self.sonar(self.sonido_enceste)
         x, y = aro[0], aro[1] - 8 * ESCALA
         if not puntos:
             self.puntos.mostrar(x, y, pantalla, texto, "shoot from farther", "#ffffff")
@@ -1242,7 +1247,7 @@ class Mascota(QWidget):
         salir.triggered.connect(QApplication.quit)
         menu.addAction(quieto)
         menu.addAction(red_menu)
-        if self.sonido.dura is not None:         # solo si hay archivo de sonido
+        if self.sonido.dura is not None or self.sonido_enceste.dura is not None:   # si hay sonidos
             sonidos = QAction("Sounds", menu, checkable=True)
             sonidos.setChecked(self.config.get("sonidos", True))
             sonidos.toggled.connect(self._alternar_sonidos)
