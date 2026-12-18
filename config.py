@@ -17,6 +17,7 @@ F9 = 0x65 if sys.platform == "darwin" else 0x78
 #              "nombre": texto para mostrar}  o None si no tiene tecla.
 DEFAULT = {
     "notificaciones": True,
+    "record": 0,                          # mejor tiro en el juego de la diana
     "atajos": {
         "menu": {"vk": F9, "mods": 0, "doble": False, "nombre": "F9"},
         "prev": None,
@@ -45,10 +46,11 @@ def cargar():
         with open(RUTA, encoding="utf-8") as f:
             guardado = json.load(f)
         datos["notificaciones"] = bool(guardado.get("notificaciones", datos["notificaciones"]))
+        datos["record"] = int(guardado.get("record", 0))
         for accion in datos["atajos"]:
             if accion in guardado.get("atajos", {}):
                 datos["atajos"][accion] = guardado["atajos"][accion]
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, TypeError):
         pass
     return datos
 

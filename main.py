@@ -17,6 +17,7 @@ from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontDatabase, QFont
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
 
 import config
+import diana
 import spotify
 import teclas
 from mascotas import MASCOTA_DEFAULT, MASCOTAS
@@ -595,6 +596,11 @@ class Mascota(QWidget):
         self.manos = datos.get("manos", {})
         self.chispa = Chispa()
         self.pos_arrastre = QPoint()
+        self.diana = None                  # juego de la diana (se crea al prenderlo)
+        self.lanzado_desde = None          # donde lo soltaste en el tiro de ahorita
+        self.tiro = None                   # [x, y, cercania] si va tocando la diana
+        self.marcador = 0                  # puntos de esta sesion
+        self.jugaba = False                # la diana estaba puesta antes de esconder al mono
         self.rastro = []                   # (hora, punto) del mouse en los ultimos 0.1 s de arrastre
         self.vx = self.vy = 0              # solo se usan en la caida
         self.ultimo_toque = 0.0
@@ -793,6 +799,59 @@ class Mascota(QWidget):
         self.modo, self.accion_t = "caida", 0
         self.vx, self.vy = vx, vy
 
+    # ---------------------------------------------------------- juego de la diana
+    def alternar_diana(self):
+        if self.diana and self.diana.isVisible():
+            self.diana.hide()
+            return
+        if not self.diana:                       # se crea solo la primera vez que juegas
+            self.diana = diana.Diana(ESCALA)
+            self.puntos = diana.Puntos(self.letra)
+            if sys.platform == "darwin":
+                import mac
+                for ventana in (self.diana, self.puntos):
+                    mac.en_todos_los_espacios(ventana)
+        self.diana.poner(self.pantalla(), (self.cx, self.cy))
+        self.raise_()                            # el mono pasa por encima de la diana
+
+    def _revisar_diana(self, w, h):
+        """Cuadro a cuadro mientras vuela: si toca la diana, guarda donde y que tan al centro."""
+        tx, ty = self.diana.centro()
+        r = self.diana.r
+        dx, dy = abs(self.cx - tx), abs(self.cy - ty)
+        fx, fy = max(dx - w, 0), max(dy - h, 0)  # lo que le falta al mono para tocar el circulo
+        if fx * fx + fy * fy <= r * r:
+            cercania = math.hypot(dx, dy) / (r + h)
+            if self.tiro is None:
+                self.tiro = [self.cx, self.cy, cercania]
+            elif cercania < self.tiro[2]:
+                self.tiro[2] = cercania
+        elif self.tiro:                          # ya la atraveso
+            self._cerrar_tiro()
+
+    def _cerrar_tiro(self):
+        if not self.tiro or not self.lanzado_desde:
+            self.tiro = None
+            return
+        x, y, cercania = self.tiro
+        self.tiro, desde, self.lanzado_desde = None, self.lanzado_desde, None
+        pantalla = self.pantalla()
+        puntos, _, texto = diana.calificar(desde, (x, y), cercania, self.width(), pantalla.width())
+        tx, ty = self.diana.centro()
+        if not puntos:
+            self.puntos.mostrar(tx, ty - self.diana.r, pantalla, texto, "throw it from farther", "#ffffff")
+            return
+        self.marcador += puntos
+        record = puntos > self.config.get("record", 0)
+        if record:
+            self.config["record"] = puntos
+            config.guardar(self.config)
+        abajo = "New record!" if record else f"{texto}  Score {self.marcador}"
+        self.puntos.mostrar(tx, ty - self.diana.r, pantalla, f"+{puntos}", abajo)
+        self.hacer_accion()
+        # la diana se cambia de lugar un momento despues
+        QTimer.singleShot(900, lambda: self.diana.isVisible() and self.diana.poner(self.pantalla(), (self.cx, self.cy)))
+
     def _caer(self):
         """Un cuadro de caida: al chocar con un borde se agarra de el, o rebota si iba muy rapido."""
         L, T, R, B = self._limites()             # antes de moverse: no se sale de su pantalla
@@ -801,6 +860,8 @@ class Mascota(QWidget):
         self.vy += GRAVEDAD / FPS
         x, y = self.cx + self.vx / FPS, self.cy + self.vy / FPS
         self.cx, self.cy = min(max(x, L + w), R - w), min(max(y, T + h), B - h)
+        if self.lanzado_desde and self.diana and self.diana.isVisible():
+            self._revisar_diana(w, h)
         # solo choca si iba hacia afuera (la pueden soltar ya un poco salida de la pantalla)
         agarra = None
         if (x - self.cx) * self.vx > 0:
@@ -817,6 +878,8 @@ class Mascota(QWidget):
             elif not self.vy:
                 agarra = self.ARRIBA
         if agarra is not None:
+            self._cerrar_tiro()
+            self.lanzado_desde = None
             self.borde = agarra
             self.modo, self.espera = "quieto", RITMO * 3
             self.agachado = AGACHADO
@@ -1024,6 +1087,7 @@ class Mascota(QWidget):
         if e.button() == Qt.LeftButton:
             self.arrastre_inicio = (e.globalPosition().toPoint(), self.pos())
             self.rastro = []
+            self.lanzado_desde = self.tiro = None
             self._anotar_mouse(e)
             if self.modo == "caida":             # atrapada en el aire
                 self.modo, self.pos_arrastre = "arrastre", self.pos()
@@ -1081,6 +1145,7 @@ class Mascota(QWidget):
                 self._proyectar()
             else:
                 self._soltar(vx, vy)
+                self.lanzado_desde = (self.cx, self.cy)   # para el juego de la diana
             self._actualizar_ventana()
         else:
             self.toque()
@@ -1099,9 +1164,17 @@ class Mascota(QWidget):
         quieto = QAction("Walk around" if self.pausado else "Stay still", menu)
         quieto.triggered.connect(self._alternar_pausa)
         quieto.setEnabled(not self.oculto)
+        jugando = bool(self.diana and self.diana.isVisible())
+        texto_diana = "Hide target" if jugando else "Show target"
+        if jugando or self.config.get("record"):
+            texto_diana += f"  (score {self.marcador}, best throw {self.config.get('record', 0)})"
+        diana_menu = QAction(texto_diana, menu)
+        diana_menu.triggered.connect(self.alternar_diana)
+        diana_menu.setEnabled(not self.oculto)
         salir = QAction("Quit", menu)
         salir.triggered.connect(QApplication.quit)
         menu.addAction(quieto)
+        menu.addAction(diana_menu)
         notif = QAction("Song notifications (when hidden)", menu, checkable=True)
         notif.setChecked(self.config["notificaciones"])
         notif.toggled.connect(self._alternar_notificaciones)
@@ -1160,10 +1233,15 @@ class Mascota(QWidget):
             self.revisor.stop()
             self.notificacion.ocultar()
             self.show()
+            if self.diana and self.jugaba:
+                self.diana.show()
             self.hacer_accion()                  # saluda con su chispita
         else:
             self.cerrar_menu()
             self.chispa.hide()
+            self.jugaba = bool(self.diana and self.diana.isVisible())
+            if self.diana:
+                self.diana.hide()
             self.oculto = True
             self.hide()
             self.info_vista = "?"                # la cancion de ahorita no se avisa

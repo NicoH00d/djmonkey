@@ -57,6 +57,13 @@
       <sub>Hide the monkey and a tiny card shows each new song in the corner.</sub>
     </td>
   </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/target.gif" width="50%" alt="Target practice"><br>
+      <b>Target practice</b><br>
+      <sub>Right click, <b>Show target</b>, and throw the monkey at the bullseye. The farther you throw it from, the more points.</sub>
+    </td>
+  </tr>
 </table>
 
 **And also:**
@@ -96,8 +103,18 @@
 | Hover the menu | See the current song |
 | **Drag** it | Move it (it gets scared). Drop it near an edge and it sticks there, anywhere else it falls |
 | **Throw** it (let go while moving) | It flies and grabs the edge it hits. Click it mid-air to catch it |
-| **Right click** it | Hide monkey, Stay still, Song notifications, Key bindings, Start with Windows (Start at login on a Mac), Quit |
+| Throw it at the **target** | Score points (see below) |
+| **Right click** it | Hide monkey, Stay still, Show target, Song notifications, Key bindings, Start with Windows (Start at login on a Mac), Quit |
 | Click the **tray icon** | Hide or show the monkey (on a Mac, the menu bar icon opens the options) |
+
+### 🎯 Target practice
+
+Right click the monkey and pick **Show target**: a bullseye appears on the left or right wall. Grab the monkey and throw it at it.
+
+- **Distance:** points come from the straight line between where you let go and where it hit, so a soft arc and a hard throw from the same spot score the same. Crossing the whole screen is worth about 100 points, on any monitor.
+- **Aim:** the closer to the center, the bigger the multiplier: **x3** bullseye, **x2**, **x1.5**, **x1**.
+- **No cheating:** let go right next to the target and it says *Too close!*
+- After every hit the target moves. Your score and best throw show up in the right click menu, and the best throw is saved.
 
 ### ⌨️ Key bindings
 
