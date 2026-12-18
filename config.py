@@ -18,6 +18,7 @@ F9 = 0x65 if sys.platform == "darwin" else 0x78
 DEFAULT = {
     "notificaciones": True,
     "record": 0,                          # mejor tiro en el basketball
+    "sonidos": True,                      # sonido del mono al esconderse, mostrarse y jugar
     "atajos": {
         "menu": {"vk": F9, "mods": 0, "doble": False, "nombre": "F9"},
         "prev": None,
@@ -47,6 +48,7 @@ def cargar():
             guardado = json.load(f)
         datos["notificaciones"] = bool(guardado.get("notificaciones", datos["notificaciones"]))
         datos["record"] = int(guardado.get("record", 0))
+        datos["sonidos"] = bool(guardado.get("sonidos", True))
         for accion in datos["atajos"]:
             if accion in guardado.get("atajos", {}):
                 datos["atajos"][accion] = guardado["atajos"][accion]

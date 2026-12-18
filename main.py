@@ -17,6 +17,7 @@ from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontDatabase, QFont
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
 
 import config
+from sonido import Sonido
 import canasta
 import spotify
 import teclas
@@ -607,6 +608,7 @@ class Mascota(QWidget):
         self.angulo = 0.0                  # cuanto ha girado la bolita (radianes)
         self.marcador = 0                  # puntos de esta sesion
         self.jugaba = False                # la canasta estaba puesta antes de esconder al mono
+        self.sonido = Sonido(os.path.join(BASE, "sonidos", "mono.wav"))
         self.rastro = []                   # (hora, punto) del mouse en los ultimos 0.1 s de arrastre
         self.vx = self.vy = 0              # solo se usan en la caida
         self.ultimo_toque = 0.0
@@ -811,6 +813,15 @@ class Mascota(QWidget):
         self.vx, self.vy = vx, vy
 
     # ---------------------------------------------------------- basketball (Show net)
+    def gritar(self):
+        """Sonido del mono (si estan prendidos; nunca se encima con el anterior)."""
+        if self.config.get("sonidos", True):
+            self.sonido.tocar()
+
+    def _alternar_sonidos(self, si):
+        self.config["sonidos"] = si
+        config.guardar(self.config)
+
     def jugando(self):
         return bool(self.canasta and self.canasta.isVisible())
 
@@ -827,6 +838,7 @@ class Mascota(QWidget):
                     mac.en_todos_los_espacios(ventana)
         self.canasta.poner(self.pantalla(), (self.cx, self.cy))
         self.raise_()                            # el mono pasa por encima de la canasta
+        self.gritar()
         if self.modo not in EN_AIRE and self.borde != self.ABAJO:
             self._soltar()                       # ya no se puede quedar en paredes ni techo
 
@@ -1230,6 +1242,10 @@ class Mascota(QWidget):
         salir.triggered.connect(QApplication.quit)
         menu.addAction(quieto)
         menu.addAction(red_menu)
+        sonidos = QAction("Sounds", menu, checkable=True)
+        sonidos.setChecked(self.config.get("sonidos", True))
+        sonidos.toggled.connect(self._alternar_sonidos)
+        menu.addAction(sonidos)
         notif = QAction("Song notifications (when hidden)", menu, checkable=True)
         notif.setChecked(self.config["notificaciones"])
         notif.toggled.connect(self._alternar_notificaciones)
@@ -1288,6 +1304,7 @@ class Mascota(QWidget):
             self.revisor.stop()
             self.notificacion.ocultar()
             self.show()
+            self.gritar()
             if self.canasta and self.jugaba:
                 self.canasta.show()
             self.hacer_accion()                  # saluda con su chispita
@@ -1299,6 +1316,7 @@ class Mascota(QWidget):
                 self.canasta.hide()
             self.oculto = True
             self.hide()
+            self.gritar()
             self.info_vista = "?"                # la cancion de ahorita no se avisa
             self.buscar_cancion()
             self.revisor.start()

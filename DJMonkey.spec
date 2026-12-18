@@ -20,7 +20,8 @@ SOBRA = [
 a = Analysis(
     ["main.py"],
     hiddenimports=[] if MAC else collect_submodules("winrt"),
-    datas=[("fuentes/GochiHand-Regular.ttf", "fuentes"), ("fuentes/OFL.txt", "fuentes")],
+    datas=[("fuentes/GochiHand-Regular.ttf", "fuentes"), ("fuentes/OFL.txt", "fuentes"),
+           ("sonidos/mono.wav", "sonidos")],
     excludes=["tkinter", "unittest", "pydoc", "doctest", "lib2to3", "test",
               "PySide6.QtNetwork", "PySide6.QtOpenGL", "PySide6.QtQml", "PySide6.QtSvg"],
     noarchive=False,
