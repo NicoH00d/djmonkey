@@ -17,7 +17,7 @@ from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontDatabase, QFont
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
 
 import config
-import diana
+import canasta
 import spotify
 import teclas
 from mascotas import MASCOTA_DEFAULT, MASCOTAS
@@ -44,6 +44,11 @@ AGACHADO = 6        # cuadros que se queda agachado al aterrizar
 PEGARSE = 80        # si la sueltas asi de cerca de un borde (y despacio) se pega
 DESPACIO = 240      # pixeles por segundo: mas rapido que esto es lanzarla
 PROB_RESBALAR = 0.0008    # por cuadro caminando en el techo: se cae (~cada minuto)
+# basketball (Show net): el mono hecho bolita rebota en todo y solo se queda en el piso
+REB_PARED = 0.6     # velocidad que conserva al rebotar en paredes, techo y tablero
+REB_PISO = 0.45     # y al botar en el piso
+BOTA_DESDE = 260    # pixeles por segundo: mas lento que esto ya no bota
+REB_ARO = 0.5       # al pegar en el aro
 
 # Spotify se controla en un hilo aparte para que la ventana nunca se trabe.
 _trabajador = ThreadPoolExecutor(max_workers=1)
@@ -596,11 +601,12 @@ class Mascota(QWidget):
         self.manos = datos.get("manos", {})
         self.chispa = Chispa()
         self.pos_arrastre = QPoint()
-        self.diana = None                  # juego de la diana (se crea al prenderlo)
+        self.canasta = None                # juego de basketball (se crea al prenderlo)
         self.lanzado_desde = None          # donde lo soltaste en el tiro de ahorita
-        self.tiro = None                   # [x, y, cercania] si va tocando la diana
+        self.pego = None                   # en este tiro: None, "tablero" o "aro"
+        self.angulo = 0.0                  # cuanto ha girado la bolita (radianes)
         self.marcador = 0                  # puntos de esta sesion
-        self.jugaba = False                # la diana estaba puesta antes de esconder al mono
+        self.jugaba = False                # la canasta estaba puesta antes de esconder al mono
         self.rastro = []                   # (hora, punto) del mouse en los ultimos 0.1 s de arrastre
         self.vx = self.vy = 0              # solo se usan en la caida
         self.ultimo_toque = 0.0
@@ -638,6 +644,8 @@ class Mascota(QWidget):
 
     def _pose(self, borde=None):
         if self.modo in EN_AIRE:             # lo agarraste o se cae: se asusta
+            if self.jugando() and "bolita" in self.cuadros:
+                return "bolita"              # jugando basketball: se hace bolita
             return "asustado" if "asustado" in self.cuadros else "colgar"
         borde = self.borde if borde is None else borde
         base = {self.ABAJO: "caminar", self.ARRIBA: "colgar"}.get(borde, "trepar")
@@ -683,7 +691,10 @@ class Mascota(QWidget):
             self.cy = min(max(self.cy, T + h), B - h)
 
     def _sprite(self, pose, i):
-        if pose in GIRADAS:
+        if pose == "bolita":
+            # rueda en pasos de 90 grados para que siga viendose pixel art
+            espejo, giro = False, 90 * (round(self.angulo / (math.pi / 2)) % 4)
+        elif pose in GIRADAS:
             # dibujada para el piso: se voltea segun hacia donde va y se gira hacia su borde
             espejo, giro = self.dir < 0, -90 * self.borde
         else:
@@ -789,7 +800,7 @@ class Mascota(QWidget):
         self.cy += dy
         self._proyectar()
         if abs(self.cx - antes[0]) + abs(self.cy - antes[1]) < 0.01:   # esquina
-            if random.random() < PROB_TREPAR:
+            if random.random() < PROB_TREPAR and not self.jugando():
                 self.borde = (self.borde + self.dir) % 4
                 self._proyectar()
             else:
@@ -799,69 +810,112 @@ class Mascota(QWidget):
         self.modo, self.accion_t = "caida", 0
         self.vx, self.vy = vx, vy
 
-    # ---------------------------------------------------------- juego de la diana
-    def alternar_diana(self):
-        if self.diana and self.diana.isVisible():
-            self.diana.hide()
+    # ---------------------------------------------------------- basketball (Show net)
+    def jugando(self):
+        return bool(self.canasta and self.canasta.isVisible())
+
+    def alternar_canasta(self):
+        if self.jugando():
+            self.canasta.hide()
             return
-        if not self.diana:                       # se crea solo la primera vez que juegas
-            self.diana = diana.Diana(ESCALA)
-            self.puntos = diana.Puntos(self.letra)
+        if not self.canasta:                     # se crea solo la primera vez que juegas
+            self.canasta = canasta.Canasta(ESCALA)
+            self.puntos = canasta.Puntos(self.letra)
             if sys.platform == "darwin":
                 import mac
-                for ventana in (self.diana, self.puntos):
+                for ventana in (self.canasta, self.puntos):
                     mac.en_todos_los_espacios(ventana)
-        self.diana.poner(self.pantalla(), (self.cx, self.cy))
-        self.raise_()                            # el mono pasa por encima de la diana
+        self.canasta.poner(self.pantalla(), (self.cx, self.cy))
+        self.raise_()                            # el mono pasa por encima de la canasta
+        if self.modo not in EN_AIRE and self.borde != self.ABAJO:
+            self._soltar()                       # ya no se puede quedar en paredes ni techo
 
-    def _revisar_diana(self, w, h):
-        """Cuadro a cuadro mientras vuela: si toca la diana, guarda donde y que tan al centro."""
-        tx, ty = self.diana.centro()
-        r = self.diana.r
-        dx, dy = abs(self.cx - tx), abs(self.cy - ty)
-        fx, fy = max(dx - w, 0), max(dy - h, 0)  # lo que le falta al mono para tocar el circulo
-        if fx * fx + fy * fy <= r * r:
-            cercania = math.hypot(dx, dy) / (r + h)
-            if self.tiro is None:
-                self.tiro = [self.cx, self.cy, cercania]
-            elif cercania < self.tiro[2]:
-                self.tiro[2] = cercania
-        elif self.tiro:                          # ya la atraveso
-            self._cerrar_tiro()
+    def _caer_bola(self):
+        """Un cuadro de la bolita: rebota en paredes, techo, tablero y aro; bota en el piso."""
+        L, T, R, B = self._limites()
+        pm = self._cuadro_actual()
+        rb = (pm.width() + pm.height()) / 4
+        px, py = self.cx, self.cy
+        self.vy += GRAVEDAD / FPS
+        self.cx += self.vx / FPS
+        self.cy += self.vy / FPS
+        if self.jugando():
+            self._choques_canasta(px, py, rb)
+        if self.cx < L + rb or self.cx > R - rb:
+            self.cx = min(max(self.cx, L + rb), R - rb)
+            self.vx = (1 if self.cx < (L + R) / 2 else -1) * abs(self.vx) * REB_PARED
+        if self.cy < T + rb:
+            self.cy, self.vy = T + rb, abs(self.vy) * REB_PARED
+        if self.cy > B - rb:
+            self.cy = B - rb
+            if self.vy > BOTA_DESDE:
+                self.vy, self.vx = -self.vy * REB_PISO, self.vx * 0.85
+            else:
+                self.vy = 0
+                self.vx *= 1 - FRENADO / FPS
+                if abs(self.vx) < PARA:          # se para y se desenrolla
+                    self.lanzado_desde = None
+                    self.borde, self.modo, self.espera = self.ABAJO, "quieto", RITMO * 3
+                    self.agachado = AGACHADO
+        self.angulo += self.vx / FPS / rb        # rueda: gira segun avanza
 
-    def _cerrar_tiro(self):
-        if not self.tiro or not self.lanzado_desde:
-            self.tiro = None
-            return
-        x, y, cercania = self.tiro
-        self.tiro, desde, self.lanzado_desde = None, self.lanzado_desde, None
+    def _choques_canasta(self, px, py, rb):
+        frente, pegada, ya = self.canasta.aro()
+        rr = ESCALA                              # grosor de las puntas del aro
+        for ax in (frente, pegada):              # las puntas del aro son dos bolitas duras
+            dx, dy = self.cx - ax, self.cy - ya
+            d = math.hypot(dx, dy)
+            if 0 < d < rb + rr:
+                nx, ny = dx / d, dy / d
+                self.cx, self.cy = ax + nx * (rb + rr), ya + ny * (rb + rr)
+                vn = self.vx * nx + self.vy * ny
+                if vn < 0:
+                    self.vx -= (1 + REB_ARO) * vn * nx
+                    self.vy -= (1 + REB_ARO) * vn * ny
+                self.pego = self.pego or "aro"
+        cara, arriba, abajo = self.canasta.tablero()
+        if arriba < self.cy + rb and self.cy - rb < abajo:
+            if self.canasta.izquierda and self.cx - rb < cara and self.vx < 0:
+                self.cx, self.vx = cara + rb, -self.vx * REB_PARED
+                self.pego = self.pego or "tablero"
+            elif not self.canasta.izquierda and self.cx + rb > cara and self.vx > 0:
+                self.cx, self.vx = cara - rb, self.vx * -REB_PARED
+                self.pego = self.pego or "tablero"
+        # canasta: cruza el aro de arriba hacia abajo entre las dos puntas
+        if self.lanzado_desde and py < ya <= self.cy:
+            xc = px + (self.cx - px) * (ya - py) / (self.cy - py)
+            if min(frente, pegada) < xc < max(frente, pegada):
+                self._anotar(rb)
+
+    def _anotar(self, rb):
+        desde, self.lanzado_desde = self.lanzado_desde, None
         pantalla = self.pantalla()
-        puntos, _, texto = diana.calificar(desde, (x, y), cercania, self.width(), pantalla.width())
-        tx, ty = self.diana.centro()
+        aro = self.canasta.centro_aro()
+        puntos, _, texto = canasta.calificar(desde, aro, self.pego or "limpio", 2 * rb, pantalla.width())
+        self.canasta.enceste()
+        x, y = aro[0], aro[1] - 8 * ESCALA
         if not puntos:
-            self.puntos.mostrar(tx, ty - self.diana.r, pantalla, texto, "throw it from farther", "#ffffff")
+            self.puntos.mostrar(x, y, pantalla, texto, "shoot from farther", "#ffffff")
             return
         self.marcador += puntos
         record = puntos > self.config.get("record", 0)
         if record:
             self.config["record"] = puntos
             config.guardar(self.config)
-        abajo = "New record!" if record else f"{texto}  Score {self.marcador}"
-        self.puntos.mostrar(tx, ty - self.diana.r, pantalla, f"+{puntos}", abajo)
-        self.hacer_accion()
-        # la diana se cambia de lugar un momento despues
-        QTimer.singleShot(900, lambda: self.diana.isVisible() and self.diana.poner(self.pantalla(), (self.cx, self.cy)))
+        self.puntos.mostrar(x, y, pantalla, f"+{puntos}", "New record!" if record else f"{texto}  Score {self.marcador}")
+        # la canasta se cambia de lugar un momento despues
+        QTimer.singleShot(1200, lambda: self.jugando() and self.canasta.poner(self.pantalla(), (self.cx, self.cy)))
 
     def _caer(self):
         """Un cuadro de caida: al chocar con un borde se agarra de el, o rebota si iba muy rapido."""
+        if self.jugando():
+            return self._caer_bola()
         L, T, R, B = self._limites()             # antes de moverse: no se sale de su pantalla
         pm = self._cuadro_actual()
         w, h = pm.width() / 2, pm.height() / 2
         self.vy += GRAVEDAD / FPS
         x, y = self.cx + self.vx / FPS, self.cy + self.vy / FPS
         self.cx, self.cy = min(max(x, L + w), R - w), min(max(y, T + h), B - h)
-        if self.lanzado_desde and self.diana and self.diana.isVisible():
-            self._revisar_diana(w, h)
         # solo choca si iba hacia afuera (la pueden soltar ya un poco salida de la pantalla)
         agarra = None
         if (x - self.cx) * self.vx > 0:
@@ -878,7 +932,6 @@ class Mascota(QWidget):
             elif not self.vy:
                 agarra = self.ARRIBA
         if agarra is not None:
-            self._cerrar_tiro()
             self.lanzado_desde = None
             self.borde = agarra
             self.modo, self.espera = "quieto", RITMO * 3
@@ -1087,7 +1140,7 @@ class Mascota(QWidget):
         if e.button() == Qt.LeftButton:
             self.arrastre_inicio = (e.globalPosition().toPoint(), self.pos())
             self.rastro = []
-            self.lanzado_desde = self.tiro = None
+            self.lanzado_desde = None
             self._anotar_mouse(e)
             if self.modo == "caida":             # atrapada en el aire
                 self.modo, self.pos_arrastre = "arrastre", self.pos()
@@ -1138,6 +1191,8 @@ class Mascota(QWidget):
             borde = min(dist, key=dist.get)
             self._anotar_mouse(e)
             vx, vy = self._velocidad_mouse()
+            if self.jugando() and borde != self.ABAJO:
+                dist[borde] = PEGARSE                     # jugando solo se pega al piso
             if dist[borde] < PEGARSE and math.hypot(vx, vy) < DESPACIO:
                 self.borde = borde
                 self.modo = "quieto"
@@ -1145,7 +1200,8 @@ class Mascota(QWidget):
                 self._proyectar()
             else:
                 self._soltar(vx, vy)
-                self.lanzado_desde = (self.cx, self.cy)   # para el juego de la diana
+                self.lanzado_desde = (self.cx, self.cy)   # para el basketball
+                self.pego = None
             self._actualizar_ventana()
         else:
             self.toque()
@@ -1164,17 +1220,16 @@ class Mascota(QWidget):
         quieto = QAction("Walk around" if self.pausado else "Stay still", menu)
         quieto.triggered.connect(self._alternar_pausa)
         quieto.setEnabled(not self.oculto)
-        jugando = bool(self.diana and self.diana.isVisible())
-        texto_diana = "Hide target" if jugando else "Show target"
-        if jugando or self.config.get("record"):
-            texto_diana += f"  (score {self.marcador}, best throw {self.config.get('record', 0)})"
-        diana_menu = QAction(texto_diana, menu)
-        diana_menu.triggered.connect(self.alternar_diana)
-        diana_menu.setEnabled(not self.oculto)
+        texto_red = "Hide net" if self.jugando() else "Show net"
+        if self.jugando() or self.config.get("record"):
+            texto_red += f"  (score {self.marcador}, best shot {self.config.get('record', 0)})"
+        red_menu = QAction(texto_red, menu)
+        red_menu.triggered.connect(self.alternar_canasta)
+        red_menu.setEnabled(not self.oculto)
         salir = QAction("Quit", menu)
         salir.triggered.connect(QApplication.quit)
         menu.addAction(quieto)
-        menu.addAction(diana_menu)
+        menu.addAction(red_menu)
         notif = QAction("Song notifications (when hidden)", menu, checkable=True)
         notif.setChecked(self.config["notificaciones"])
         notif.toggled.connect(self._alternar_notificaciones)
@@ -1233,15 +1288,15 @@ class Mascota(QWidget):
             self.revisor.stop()
             self.notificacion.ocultar()
             self.show()
-            if self.diana and self.jugaba:
-                self.diana.show()
+            if self.canasta and self.jugaba:
+                self.canasta.show()
             self.hacer_accion()                  # saluda con su chispita
         else:
             self.cerrar_menu()
             self.chispa.hide()
-            self.jugaba = bool(self.diana and self.diana.isVisible())
-            if self.diana:
-                self.diana.hide()
+            self.jugaba = self.jugando()
+            if self.canasta:
+                self.canasta.hide()
             self.oculto = True
             self.hide()
             self.info_vista = "?"                # la cancion de ahorita no se avisa

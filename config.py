@@ -17,7 +17,7 @@ F9 = 0x65 if sys.platform == "darwin" else 0x78
 #              "nombre": texto para mostrar}  o None si no tiene tecla.
 DEFAULT = {
     "notificaciones": True,
-    "record": 0,                          # mejor tiro en el juego de la diana
+    "record": 0,                          # mejor tiro en el basketball
     "atajos": {
         "menu": {"vk": F9, "mods": 0, "doble": False, "nombre": "F9"},
         "prev": None,

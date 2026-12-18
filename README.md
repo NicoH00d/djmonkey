@@ -59,9 +59,9 @@
   </tr>
   <tr>
     <td colspan="2" align="center">
-      <img src="docs/target.gif" width="50%" alt="Target practice"><br>
-      <b>Target practice</b><br>
-      <sub>Right click, <b>Show target</b>, and throw the monkey at the bullseye. The farther you throw it from, the more points.</sub>
+      <img src="docs/basket.gif" width="50%" alt="Basketball"><br>
+      <b>Basketball</b><br>
+      <sub>Right click, <b>Show net</b>, grab the monkey (it curls into a ball) and shoot. The farther you shoot from, the more points.</sub>
     </td>
   </tr>
 </table>
@@ -103,18 +103,19 @@
 | Hover the menu | See the current song |
 | **Drag** it | Move it (it gets scared). Drop it near an edge and it sticks there, anywhere else it falls |
 | **Throw** it (let go while moving) | It flies and grabs the edge it hits. Click it mid-air to catch it |
-| Throw it at the **target** | Score points (see below) |
-| **Right click** it | Hide monkey, Stay still, Show target, Song notifications, Key bindings, Start with Windows (Start at login on a Mac), Quit |
+| Throw it into the **net** | Score points (see below) |
+| **Right click** it | Hide monkey, Stay still, Show net, Song notifications, Key bindings, Start with Windows (Start at login on a Mac), Quit |
 | Click the **tray icon** | Hide or show the monkey (on a Mac, the menu bar icon opens the options) |
 
-### 🎯 Target practice
+### 🏀 Basketball
 
-Right click the monkey and pick **Show target**: a bullseye appears on the left or right wall. Grab the monkey and throw it at it.
+Right click the monkey and pick **Show net**: a hoop appears on the left or right wall.
 
-- **Distance:** points come from the straight line between where you let go and where it hit, so a soft arc and a hard throw from the same spot score the same. Crossing the whole screen is worth about 100 points, on any monitor.
-- **Aim:** the closer to the center, the bigger the multiplier: **x3** bullseye, **x2**, **x1.5**, **x1**.
-- **No cheating:** let go right next to the target and it says *Too close!*
-- After every hit the target moves. Your score and best throw show up in the right click menu, and the best throw is saved.
+- **The ball is the monkey:** grab it and it curls into a ball, hugging its legs. In this mode it bounces off the walls, the ceiling, the backboard and the rim, and only stops on the floor.
+- **Distance:** points come from the straight line between where you let go and the hoop, so a soft arc and a hard throw from the same spot score the same. Scoring from the other side of the screen is worth about 100 points, on any monitor.
+- **How it went in:** **x2** for a clean *Swish!*, **x1.5** for a *Bank shot!* off the backboard, **x1** if it touched the rim.
+- **No cheating:** let go right next to the hoop and it says *Too close!*
+- After every basket the hoop moves. Your score and best shot show up in the right click menu, and the best shot is saved.
 
 ### ⌨️ Key bindings
 

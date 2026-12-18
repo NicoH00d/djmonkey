@@ -9,6 +9,7 @@ Poses (cada una con los cuadros de animacion que quieras):
 - colgar:  manos en la primera fila (techo).
 - asustado: cuando lo arrastras (opcional; si no hay, usa colgar).
 - agachado: un momento al aterrizar de una caida (opcional).
+- bolita: hecho bolita para el basketball, cuando lo agarras o vuela (opcional).
 - baile, dj: animaciones al azar (opcionales). Igual que agachado, se dibujan para el piso
            y se giran solas en las paredes y el techo.
 - accion, accion_trepar, accion_colgar: levanta la mano al hacer algo, abajo,
@@ -327,6 +328,22 @@ _MONO_DJ2 = [
     "......aa.dbccbdd..",
 ]
 
+# Bolita (basketball): abraza sus piernas contra el pecho. Al rodar se gira solo.
+_MONO_BOLITA = [
+    "....aaaaa....",
+    "..aaaaabbba..",
+    ".aaaaabbebe..",
+    ".baaabbbbbbb.",
+    ".aaaaabbbbb..",
+    "aaaaaaabbb...",
+    "aaaaabbbbbb..",
+    "aaaacbbbbbbb.",
+    "aaacccccccbb.",
+    ".aaaabbbbbd..",
+    "..aaadddddd..",
+    "....aaaaaa...",
+]
+
 
 def _paso(filas):
     """Segundo cuadro de caminata: el cuerpo baja un pixel y la cola se mueve."""
@@ -364,6 +381,7 @@ MASCOTAS = {
             "accion_colgar": [_MONO_COLGAR4],          # mano de enfrente suelta
             "baile": [_MONO_BAILE1, _MONO_BAILE2],
             "dj": [_MONO_DJ1, _MONO_DJ2],
+            "bolita": [_MONO_BOLITA],
         },
         # icono para la bandeja de Windows (iconos ocultos): solo la cara
         "icono": [f[7:17] for f in _MONO_BASE[:6]],
