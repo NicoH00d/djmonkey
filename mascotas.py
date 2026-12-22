@@ -347,7 +347,7 @@ _MONO_BOLITA = [
 ]
 
 # Perreo (opcion Surprise!): de frente, una mano al frente y otra en la cabeza, haciendo
-# sentadillas abiertas (al bajar se le asoman las nalguitas). 0 = parado, 1 = media sentadilla, 2 = abajo. Las 3 ultimas son con la otra mano.
+# sentadillas abiertas. 0 = parado, 1 = media sentadilla, 2 = abajo. Las 3 ultimas son con la otra mano.
 _MONO_PERREO_PARADO = [
     ".......................",
     ".......................",
@@ -394,9 +394,9 @@ _MONO_PERREO_MEDIA = [
     "........acbbbca........",
     ".........accca...a.....",
     "........ccc.ccc..a.....",
-    "......cccaa.aacaa......",
-    "....ccc.abbabba.ccc....",
-    "....cc...aa.aa...cc....",
+    "......ccc.....caa......",
+    "....ccc.........ccc....",
+    "....cc...........cc....",
     "...cc.............cc...",
     "...cc.............cc...",
     "..ddd.............ddd..",
@@ -423,10 +423,10 @@ _MONO_PERREO_ABAJO = [
     "........acbbbca........",
     ".........accca.........",
     "......ccccc.ccccc.a....",
-    "..ccccc.aaa.aaa.ccacc..",
-    "..cc...abbbabbbaaa.cc..",
-    "..cc...abbbabbba...cc..",
-    ".ddd....aaa.aaa....ddd.",
+    "..ccccc.........ccacc..",
+    "..cc............aa.cc..",
+    "..cc...............cc..",
+    ".ddd...............ddd.",
 ]
 
 
