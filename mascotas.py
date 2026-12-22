@@ -10,8 +10,8 @@ Poses (cada una con los cuadros de animacion que quieras):
 - asustado: cuando lo arrastras (opcional; si no hay, usa colgar).
 - agachado: un momento al aterrizar de una caida (opcional).
 - bolita: hecho bolita para el basketball, cuando lo agarras o vuela (opcional).
-- perreo: para Surprise! (opcional), de lado y agachado. 8 cuadros: 4 niveles de cadera
-           (bajito, abajo, arriba, brinco) y los mismos mirando hacia atras.
+- perreo: de frente haciendo sentadillas para Surprise! (opcional). 6 cuadros: parado,
+           media y abajo, y los mismos con la otra mano.
 - baile, dj: animaciones al azar (opcionales). Igual que agachado, se dibujan para el piso
            y se giran solas en las paredes y el techo.
 - accion, accion_trepar, accion_colgar: levanta la mano al hacer algo, abajo,
@@ -346,152 +346,77 @@ _MONO_BOLITA = [
     "....aaaaaa...",
 ]
 
-# Perreo (opcion Surprise!): de lado, agachado con las manos en las rodillas y las pompas hacia
-# atras. 4 niveles de cadera: bajito (todo el cuerpo abajo), abajo, arriba y brinco (cola en
-# latigo); los ultimos 4 son los mismos mirando hacia atras.
-_MONO_PERREO_BAJITO = [
-    "..................",
-    "..........aaaaaa..",
-    ".........aaabbbba.",
-    "...a.....aabbbbbb.",
-    "..a.....bbabebbbe.",
-    "..a.....bbabbbbbbb",
-    "...a.....aaabbbbbb",
-    "...aaa..aaccbbb...",
-    "..aaaaaaaccbbd....",
-    "..aaaaaacccbd.....",
-    "...aaaaaccccd.....",
-    ".....ddccccccbb...",
-    "......d...cc......",
-    ".....dd..cc.......",
-    "....ddd..cccc.....",
+# Perreo (opcion Surprise!): de frente, una mano al frente y otra en la cabeza, haciendo
+# sentadillas. 0 = parado, 1 = media sentadilla, 2 = abajo. Las 3 ultimas son con la otra mano.
+_MONO_PERREO_PARADO = [
+    ".................",
+    "......aaaaabb....",
+    ".....aaaaaaac....",
+    "....aabbabbaa....",
+    "..bbabebbbebabb..",
+    "..bbabbbbbbbabb..",
+    "....abbbbbbbac...",
+    "....abbdddbbac...",
+    ".....aabbbaa.c...",
+    "......accca.c....",
+    ".b...ccbbbcc.....",
+    "bbcccacbbbca.....",
+    ".....acbbbca.....",
+    "......accca......",
+    "......cc.cca.....",
+    "......cc.cc.aa...",
+    "......cc.cc...a..",
+    "......cc.cc...aa.",
+    ".....ddd.ddd.....",
+]
+
+_MONO_PERREO_MEDIA = [
+    ".................",
+    ".................",
+    "......aaaaabb....",
+    ".....aaaaaaac....",
+    "....aabbabbaa....",
+    "..bbabebbbebabb..",
+    "..bbabbbbbbbabb..",
+    "....abbbbbbbac...",
+    "....abbdddbbac...",
+    ".....aabbbaa.c...",
+    "......accca.c....",
+    ".b...ccbbbcc.....",
+    "bbcccacbbbca.....",
+    ".....acbbbca.....",
+    "......accca......",
+    "......cc.cca.....",
+    ".....cc...ccaa...",
+    "......cc.cc...a..",
+    ".....ddd.ddd..aa.",
 ]
 
 _MONO_PERREO_ABAJO = [
-    "..........aaaaaa..",
-    ".........aaabbbba.",
-    "...a.....aabbbbbb.",
-    "..a.....bbabebbbe.",
-    "..a.....bbabbbbbbb",
-    "...a.....aaabbbbbb",
-    "...aaa..aaccbbb...",
-    "..aaaaaaaccbbd....",
-    "..aaaaaacccbd.....",
-    "...aaaaaccccd.....",
-    ".....ddccc..cbb...",
-    ".....dd...ccc.....",
-    "......d...cc......",
-    ".....dd..cc.......",
-    "....ddd..cccc.....",
+    ".................",
+    ".................",
+    ".................",
+    "......aaaaabb....",
+    ".....aaaaaaac....",
+    "....aabbabbaa....",
+    "..bbabebbbebabb..",
+    "..bbabbbbbbbabb..",
+    "....abbbbbbbac...",
+    "....abbdddbbac...",
+    ".....aabbbaa.c...",
+    "......accca.c....",
+    ".b...ccbbbcc.....",
+    "bbcccacbbbca.....",
+    ".....acbbbca.....",
+    "......accca......",
+    ".....cc...ca.....",
+    "....cc.....caa...",
+    ".....ddd.ddd..a..",
 ]
 
-_MONO_PERREO_ARRIBA = [
-    "..........aaaaaa..",
-    "...a.....aaabbbba.",
-    "..a......aabbbbbb.",
-    "..a.....bbabebbbe.",
-    "...a....bbabbbbbbb",
-    "...aaa...aaabbbbbb",
-    "..aaaaaaaaccbbb...",
-    "..aaaaaaaccbbd....",
-    "...aaaaacccbd.....",
-    ".....ddcccccd.....",
-    ".....ddccc..cbb...",
-    ".....dd...ccc.....",
-    "......d...cc......",
-    ".....dd..cc.......",
-    "....ddd..cccc.....",
-]
 
-_MONO_PERREO_BRINCO = [
-    ".a........aaaaaa..",
-    ".a.......aaabbbba.",
-    "..a......aabbbbbb.",
-    "...a....bbabebbbe.",
-    "....aa..bbabbbbbbb",
-    "....aaaa.aaabbbbbb",
-    "..aaaaaaaaccbbb...",
-    "...aaaaaaccbbd....",
-    ".....ddccccbd.....",
-    ".....ddcccccd.....",
-    ".....ddccc..cbb...",
-    ".....dd...ccc.....",
-    "......d...cc......",
-    ".....dd..cc.......",
-    "....ddd..cccc.....",
-]
-
-_MONO_PERREO_BAJITO_VOLTEA = [
-    "..................",
-    ".........aaaaaa...",
-    "........abbbbaaa..",
-    "...a....bbbbbbaa..",
-    "..a.....ebbbebabb.",
-    "..a....bbbbbbbabb.",
-    "...a...bbbbbbaaa..",
-    "...aaa..aaccbbb...",
-    "..aaaaaaaccbbd....",
-    "..aaaaaacccbd.....",
-    "...aaaaaccccd.....",
-    ".....ddccccccbb...",
-    "......d...cc......",
-    ".....dd..cc.......",
-    "....ddd..cccc.....",
-]
-
-_MONO_PERREO_ABAJO_VOLTEA = [
-    ".........aaaaaa...",
-    "........abbbbaaa..",
-    "...a....bbbbbbaa..",
-    "..a.....ebbbebabb.",
-    "..a....bbbbbbbabb.",
-    "...a...bbbbbbaaa..",
-    "...aaa..aaccbbb...",
-    "..aaaaaaaccbbd....",
-    "..aaaaaacccbd.....",
-    "...aaaaaccccd.....",
-    ".....ddccc..cbb...",
-    ".....dd...ccc.....",
-    "......d...cc......",
-    ".....dd..cc.......",
-    "....ddd..cccc.....",
-]
-
-_MONO_PERREO_ARRIBA_VOLTEA = [
-    ".........aaaaaa...",
-    "...a....abbbbaaa..",
-    "..a.....bbbbbbaa..",
-    "..a.....ebbbebabb.",
-    "...a...bbbbbbbabb.",
-    "...aaa.bbbbbbaaa..",
-    "..aaaaaaaaccbbb...",
-    "..aaaaaaaccbbd....",
-    "...aaaaacccbd.....",
-    ".....ddcccccd.....",
-    ".....ddccc..cbb...",
-    ".....dd...ccc.....",
-    "......d...cc......",
-    ".....dd..cc.......",
-    "....ddd..cccc.....",
-]
-
-_MONO_PERREO_BRINCO_VOLTEA = [
-    ".a.......aaaaaa...",
-    ".a......abbbbaaa..",
-    "..a.....bbbbbbaa..",
-    "...a....ebbbebabb.",
-    "....aa.bbbbbbbabb.",
-    "....aaabbbbbbaaa..",
-    "..aaaaaaaaccbbb...",
-    "...aaaaaaccbbd....",
-    ".....ddccccbd.....",
-    ".....ddcccccd.....",
-    ".....ddccc..cbb...",
-    ".....dd...ccc.....",
-    "......d...cc......",
-    ".....dd..cc.......",
-    "....ddd..cccc.....",
-]
+def _otra_mano(filas):
+    return [f[::-1] for f in filas]
 
 
 def _paso(filas):
@@ -531,9 +456,9 @@ MASCOTAS = {
             "baile": [_MONO_BAILE1, _MONO_BAILE2],
             "dj": [_MONO_DJ1, _MONO_DJ2],
             "bolita": [_MONO_BOLITA],
-            "perreo": [_MONO_PERREO_BAJITO, _MONO_PERREO_ABAJO, _MONO_PERREO_ARRIBA, _MONO_PERREO_BRINCO,
-                       _MONO_PERREO_BAJITO_VOLTEA, _MONO_PERREO_ABAJO_VOLTEA,
-                       _MONO_PERREO_ARRIBA_VOLTEA, _MONO_PERREO_BRINCO_VOLTEA],
+            "perreo": [_MONO_PERREO_PARADO, _MONO_PERREO_MEDIA, _MONO_PERREO_ABAJO,
+                       _otra_mano(_MONO_PERREO_PARADO), _otra_mano(_MONO_PERREO_MEDIA),
+                       _otra_mano(_MONO_PERREO_ABAJO)],
         },
         # icono para la bandeja de Windows (iconos ocultos): solo la cara
         "icono": [f[7:17] for f in _MONO_BASE[:6]],
