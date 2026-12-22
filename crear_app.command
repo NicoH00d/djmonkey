@@ -12,6 +12,8 @@ fallo() {
 command -v python3 >/dev/null 2>&1 || { echo "Python 3 is not installed (https://www.python.org/downloads/)."; fallo; }
 [ -x .venv/bin/python ] || python3 -m venv .venv || fallo
 .venv/bin/python -m pip install -q -r requirements.txt pyinstaller || fallo
+# si el mono esta abierto se cierra primero, para poder reemplazar la app
+pkill -x DJMonkey >/dev/null 2>&1 && sleep 1
 # DJMonkey.spec deja fuera las partes de Qt que no se usan (la app pesa menos)
 .venv/bin/python -m PyInstaller --noconfirm DJMonkey.spec || fallo
 
