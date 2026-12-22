@@ -17,7 +17,7 @@ from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QFontDatabase, QFont
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
 
 import config
-from sonido import Sonido
+from sonido import Sonido, SonidoAlAzar
 import canasta
 import spotify
 import teclas
@@ -608,7 +608,11 @@ class Mascota(QWidget):
         self.angulo = 0.0                  # cuanto ha girado la bolita (radianes)
         self.marcador = 0                  # puntos de esta sesion
         self.jugaba = False                # la canasta estaba puesta antes de esconder al mono
-        self.sonido = Sonido(os.path.join(BASE, "sonidos", "mono.wav"))
+        # sonidos del mono: se turnan al azar (mono.wav, mono_2.wav, mono_3.wav...)
+        carpeta = os.path.join(BASE, "sonidos")
+        self.sonido = SonidoAlAzar([os.path.join(carpeta, f) for f in sorted(os.listdir(carpeta))
+                                    if f.startswith("mono") and f.endswith(".wav")]
+                                   if os.path.isdir(carpeta) else [])
         self.sonido_enceste = Sonido(os.path.join(BASE, "sonidos", "enceste.wav"))
         self.rastro = []                   # (hora, punto) del mouse en los ultimos 0.1 s de arrastre
         self.vx = self.vy = 0              # solo se usan en la caida

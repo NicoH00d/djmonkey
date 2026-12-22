@@ -6,6 +6,7 @@
 
 No se encima: si el sonido no ha terminado, no se vuelve a poner.
 """
+import random
 import shutil
 import subprocess
 import sys
@@ -44,3 +45,28 @@ class Sonido:
             return False
         self.fin = time.monotonic() + self.dura + 0.05
         return True
+
+
+class SonidoAlAzar:
+    """Varios sonidos que se turnan al azar (nunca el mismo dos veces seguidas).
+
+    Comparten el candado: mientras uno suena, no se pone ninguno.
+    """
+
+    def __init__(self, rutas):
+        self.sonidos = [s for s in (Sonido(r) for r in rutas) if s.dura is not None]
+        self.ultimo = None
+
+    @property
+    def dura(self):
+        return max((s.dura for s in self.sonidos), default=None)
+
+    def tocar(self):
+        if not self.sonidos or any(time.monotonic() < s.fin for s in self.sonidos):
+            return False
+        opciones = [s for s in self.sonidos if s is not self.ultimo] or self.sonidos
+        elegido = random.choice(opciones)
+        if elegido.tocar():
+            self.ultimo = elegido
+            return True
+        return False
