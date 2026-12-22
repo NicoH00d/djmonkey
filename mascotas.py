@@ -350,7 +350,6 @@ _MONO_BOLITA = [
 # sentadillas abiertas. 0 = parado, 1 = media sentadilla, 2 = abajo. Las 3 ultimas son con la otra mano.
 _MONO_PERREO_PARADO = [
     ".......................",
-    ".......................",
     ".........aaaaabb.......",
     "........aaaaaaac.......",
     ".......aabbabbaa.......",
@@ -369,7 +368,8 @@ _MONO_PERREO_PARADO = [
     ".......cc.....caa......",
     "......cc.......cc......",
     "......cc.......cc......",
-    "......c.........c......",
+    "......cc.......cc......",
+    ".....cc.........cc.....",
     ".....cc.........cc.....",
     ".....cc.........cc.....",
     "....ddd.........ddd....",
@@ -409,6 +409,7 @@ _MONO_PERREO_ABAJO = [
     ".......................",
     ".......................",
     ".......................",
+    ".......................",
     ".........aaaaabb.......",
     "........aaaaaaac.......",
     ".......aabbabbaa.......",
@@ -422,10 +423,9 @@ _MONO_PERREO_ABAJO = [
     "...bbcccacbbbca........",
     "........acbbbca........",
     ".........accca.........",
-    "......ccccc.ccccc.a....",
-    "..ccccc.aaadaaa.ccacc..",
+    "..ccccccccc.ccccccccc..",
+    "..cc....aaadaaaa...cc..",
     "..cc............aa.cc..",
-    "..cc...............cc..",
     ".ddd...............ddd.",
 ]
 
