@@ -71,7 +71,7 @@
 - 🧗 Walks the floor, climbs the walls and hangs from the ceiling, with its own animation for each side.
 - ⌨️ Global hotkeys that work from any app (F9 by default), fully remappable.
 - 💻 Works on Windows and macOS (on a Mac it lives in the menu bar, with no Dock icon).
-- 🙈 Tray icon to hide or show it whenever you want.
+- 🙈 Tray icon to hide or show it whenever you want (it says hi with a little monkey call, turn it off with **Sounds**).
 - 🎧 Offers to open Spotify if it is closed.
 - 🪶 Light: no login, no Spotify API, no internet. Only one monkey runs at a time.
 
