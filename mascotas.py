@@ -10,6 +10,8 @@ Poses (cada una con los cuadros de animacion que quieras):
 - asustado: cuando lo arrastras (opcional; si no hay, usa colgar).
 - agachado: un momento al aterrizar de una caida (opcional).
 - bolita: hecho bolita para el basketball, cuando lo agarras o vuela (opcional).
+- perreo: de frente haciendo sentadillas para Surprise! (opcional). 6 cuadros: parado,
+           media y abajo, y los mismos con la otra mano.
 - baile, dj: animaciones al azar (opcionales). Igual que agachado, se dibujan para el piso
            y se giran solas en las paredes y el techo.
 - accion, accion_trepar, accion_colgar: levanta la mano al hacer algo, abajo,
@@ -344,6 +346,78 @@ _MONO_BOLITA = [
     "....aaaaaa...",
 ]
 
+# Perreo (opcion Surprise!): de frente, una mano al frente y otra en la cabeza, haciendo
+# sentadillas. 0 = parado, 1 = media sentadilla, 2 = abajo. Las 3 ultimas son con la otra mano.
+_MONO_PERREO_PARADO = [
+    ".................",
+    "......aaaaabb....",
+    ".....aaaaaaac....",
+    "....aabbabbaa....",
+    "..bbabebbbebabb..",
+    "..bbabbbbbbbabb..",
+    "....abbbbbbbac...",
+    "....abbdddbbac...",
+    ".....aabbbaa.c...",
+    "......accca.c....",
+    ".b...ccbbbcc.....",
+    "bbcccacbbbca.....",
+    ".....acbbbca.....",
+    "......accca......",
+    "......cc.cca.....",
+    "......cc.cc.aa...",
+    "......cc.cc...a..",
+    "......cc.cc...aa.",
+    ".....ddd.ddd.....",
+]
+
+_MONO_PERREO_MEDIA = [
+    ".................",
+    ".................",
+    "......aaaaabb....",
+    ".....aaaaaaac....",
+    "....aabbabbaa....",
+    "..bbabebbbebabb..",
+    "..bbabbbbbbbabb..",
+    "....abbbbbbbac...",
+    "....abbdddbbac...",
+    ".....aabbbaa.c...",
+    "......accca.c....",
+    ".b...ccbbbcc.....",
+    "bbcccacbbbca.....",
+    ".....acbbbca.....",
+    "......accca......",
+    "......cc.cca.....",
+    ".....cc...ccaa...",
+    "......cc.cc...a..",
+    ".....ddd.ddd..aa.",
+]
+
+_MONO_PERREO_ABAJO = [
+    ".................",
+    ".................",
+    ".................",
+    "......aaaaabb....",
+    ".....aaaaaaac....",
+    "....aabbabbaa....",
+    "..bbabebbbebabb..",
+    "..bbabbbbbbbabb..",
+    "....abbbbbbbac...",
+    "....abbdddbbac...",
+    ".....aabbbaa.c...",
+    "......accca.c....",
+    ".b...ccbbbcc.....",
+    "bbcccacbbbca.....",
+    ".....acbbbca.....",
+    "......accca......",
+    ".....cc...ca.....",
+    "....cc.....caa...",
+    ".....ddd.ddd..a..",
+]
+
+
+def _otra_mano(filas):
+    return [f[::-1] for f in filas]
+
 
 def _paso(filas):
     """Segundo cuadro de caminata: el cuerpo baja un pixel y la cola se mueve."""
@@ -382,6 +456,9 @@ MASCOTAS = {
             "baile": [_MONO_BAILE1, _MONO_BAILE2],
             "dj": [_MONO_DJ1, _MONO_DJ2],
             "bolita": [_MONO_BOLITA],
+            "perreo": [_MONO_PERREO_PARADO, _MONO_PERREO_MEDIA, _MONO_PERREO_ABAJO,
+                       _otra_mano(_MONO_PERREO_PARADO), _otra_mano(_MONO_PERREO_MEDIA),
+                       _otra_mano(_MONO_PERREO_ABAJO)],
         },
         # icono para la bandeja de Windows (iconos ocultos): solo la cara
         "icono": [f[7:17] for f in _MONO_BASE[:6]],

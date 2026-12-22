@@ -33,8 +33,10 @@ RITMO = 21          # cuadros por segundo de las animaciones, las pausas y el az
 VELOCIDAD = 32      # pixeles de pantalla por segundo
 PROB_TREPAR = 0.6   # al llegar a una esquina: trepar o darse la vuelta
 PROB_ANIMACION = 0.0012   # por cuadro caminando: bailar o cabecear (~cada 30 s)
-GIRADAS = ("baile", "dj", "agachado")  # poses dibujadas para el piso que se giran segun el borde
+GIRADAS = ("baile", "dj", "agachado", "perreo")  # poses dibujadas para el piso que se giran segun el borde
 DOBLE = 0.4         # segundos para contar como doble click / doble tecla
+PERREO_BPM = 95     # Surprise!: tempo del perreo (4/4, una sentadilla por tiempo)
+PERREO_COMPASES = 4 # cuantos compases dura
 EN_AIRE = ("arrastre", "caida")  # modos en los que no esta pegada a ningun borde
 GRAVEDAD = 1800     # pixeles por segundo, por segundo
 REBOTA_DESDE = 2100  # pixeles por segundo: si choca mas lento se agarra (caer de todo lo alto da ~1880)
@@ -587,7 +589,8 @@ class Mascota(QWidget):
         self.modo = "caminar"              # caminar | quieto | menu | arrastre | caida
         self.accion_t = 0                  # cuadros que le quedan a la animacion de accion
         self.agachado = 0                  # cuadros que le quedan agachado
-        self.animacion = None              # "baile" / "dj" mientras esta quieto
+        self.animacion = None              # "baile" / "dj" / "perreo" mientras esta quieto
+        self.perreo_inicio = 0.0
         self.revisando_musica = False
         self._proyectar()
 
@@ -722,6 +725,8 @@ class Mascota(QWidget):
             return self._sprite(pose, (self.t // 4) % len(self.cuadros[pose]))
         if self.accion_t:
             return self._sprite(pose, min(len(self.cuadros[pose]) - 1, self._accion_pasado() // 4))
+        if pose == "perreo":
+            return self._sprite(pose, self._cuadro_perreo())
         if pose in ("baile", "dj"):
             return self._sprite(pose, (self.t // 9) % len(self.cuadros[pose]))
         if self.modo == "caminar":
@@ -761,6 +766,7 @@ class Mascota(QWidget):
 
     def _animar(self):
         self.t += 1
+        self._fin_perreo()
         if self.t % 10 == 0 and me_avisaron():   # alguien abrio otra copia: "aqui estoy"
             if self.oculto:
                 self.alternar_visible()
@@ -1141,6 +1147,31 @@ class Mascota(QWidget):
         if self.oculto and self.config["notificaciones"]:
             self.notificacion.mostrar(info[0], info[1], self.pantalla())
 
+    # ---------------------------------------------------------- Surprise! (perreo)
+    def sorpresa(self):
+        """Se pone de frente a perrear: una sentadilla por tiempo, en 4/4."""
+        if self.oculto or self.modo in EN_AIRE or "perreo" not in self.cuadros:
+            return
+        self.cerrar_menu()
+        self.modo, self.animacion, self.espera = "quieto", "perreo", 10 ** 9
+        self.perreo_inicio = time.monotonic()
+        self._actualizar_ventana()
+
+    def _cuadro_perreo(self):
+        """Que cuadro toca segun el tiempo: baja en cada tiempo y cambia de mano cada compas."""
+        tiempos = (time.monotonic() - self.perreo_inicio) * PERREO_BPM / 60
+        fase = tiempos % 1
+        nivel = 2 if fase < 0.2 else 1 if fase < 0.4 else 0 if fase < 0.75 else 1
+        mano = int(tiempos // 4) % 2
+        return nivel + 3 * mano
+
+    def _fin_perreo(self):
+        if self.animacion == "perreo" and \
+                time.monotonic() - self.perreo_inicio >= PERREO_COMPASES * 4 * 60 / PERREO_BPM:
+            self.animacion = None
+            self.modo = "quieto" if self.pausado else "caminar"
+            self.hacer_accion()                  # remata con su chispita
+
     def _musica_lista(self, sonando):
         """Solo baila o cabecea si hay musica sonando."""
         self.revisando_musica = False
@@ -1251,6 +1282,10 @@ class Mascota(QWidget):
         salir.triggered.connect(QApplication.quit)
         menu.addAction(quieto)
         menu.addAction(red_menu)
+        sorpresa = QAction("Surprise!", menu)
+        sorpresa.triggered.connect(self.sorpresa)
+        sorpresa.setEnabled(not self.oculto and "perreo" in self.cuadros)
+        menu.addAction(sorpresa)
         if self.sonido.dura is not None or self.sonido_enceste.dura is not None:   # si hay sonidos
             sonidos = QAction("Sounds", menu, checkable=True)
             sonidos.setChecked(self.config.get("sonidos", True))
