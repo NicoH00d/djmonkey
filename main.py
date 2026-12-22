@@ -35,8 +35,9 @@ PROB_TREPAR = 0.6   # al llegar a una esquina: trepar o darse la vuelta
 PROB_ANIMACION = 0.0012   # por cuadro caminando: bailar o cabecear (~cada 30 s)
 GIRADAS = ("baile", "dj", "agachado", "perreo")  # poses dibujadas para el piso que se giran segun el borde
 DOBLE = 0.4         # segundos para contar como doble click / doble tecla
-PERREO_BPM = 95     # Surprise!: tempo del perreo (4/4, la cadera rebota en corcheas)
+PERREO_BPM = 95     # Surprise!: tempo del perreo (4/4, al ritmo del dembow)
 PERREO_COMPASES = 4 # cuantos compases dura
+DEMBOW = (3, 6, 11, 14)   # semicorcheas del compas donde pega el "pa" del dembow
 EN_AIRE = ("arrastre", "caida")  # modos en los que no esta pegada a ningun borde
 GRAVEDAD = 1800     # pixeles por segundo, por segundo
 REBOTA_DESDE = 2100  # pixeles por segundo: si choca mas lento se agarra (caer de todo lo alto da ~1880)
@@ -1149,7 +1150,7 @@ class Mascota(QWidget):
 
     # ---------------------------------------------------------- Surprise! (perreo)
     def sorpresa(self):
-        """Se pone a perrear en 4/4: la cadera rebota en corcheas y en el tiempo 4 voltea."""
+        """Se pone a perrear en 4/4 al ritmo del dembow (ver _cuadro_perreo)."""
         if self.oculto or self.modo in EN_AIRE or "perreo" not in self.cuadros:
             return
         self.cerrar_menu()
@@ -1158,12 +1159,21 @@ class Mascota(QWidget):
         self._actualizar_ventana()
 
     def _cuadro_perreo(self):
-        """Que cuadro toca segun el tiempo: la cadera baja en cada corchea (en el tiempo y a la
-        mitad) y en el tiempo 4 de cada compas voltea a ver hacia atras."""
+        """Que cuadro toca segun el ritmo del dembow (4/4, cada compas en 16 semicorcheas):
+        en cada tiempo (bombo) la cadera baja, y en el tiempo 1 baja todo el cuerpo; en los golpes
+        del dembow da un brinco con la cola; en el resto rebota. En el tiempo 4 voltea atras."""
         tiempos = (time.monotonic() - self.perreo_inicio) * PERREO_BPM / 60
-        arriba = (tiempos * 2) % 1 >= 0.45
-        voltea = int(tiempos) % 4 == 3
-        return int(arriba) + 2 * int(voltea)
+        paso = int(tiempos * 4) % 16
+        if paso == 0:
+            nivel = 0                            # tiempo 1: hasta abajo
+        elif paso in (4, 8, 12):
+            nivel = 1                            # bombo en los tiempos 2, 3 y 4
+        elif paso in DEMBOW:
+            nivel = 3                            # golpe del dembow: brinco
+        else:
+            nivel = 2
+        voltea = paso >= 12                      # tiempo 4: mira hacia atras
+        return nivel + 4 * voltea
 
     def _fin_perreo(self):
         if self.animacion == "perreo" and \
